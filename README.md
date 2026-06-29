@@ -46,6 +46,12 @@ email, accepted in-app with one click) and *Issued by you* (invitations you've s
 Accepting invalidates and re-fetches `/me/authorization` so the new membership appears immediately
 (platform-wide propagation).
 
+**Managing organisation managers.** On an organisation page, managers of that org (and admins) get
+a **Managers** section: assign an existing user as a manager by email (no invitation — the person
+must have signed in once) and remove managers. An admin can do this for any organisation; a manager
+only for their own. The last manager of an org cannot be removed. (Project curators are still added
+via invitations — this is org-level management.)
+
 **Issuing invitations.** Open a project (Organisations → an org → a project). Managers of the org
 (and admins) get an **Invite a curator** form there, plus the list of that project's invitations.
 Because SMTP isn't wired up yet, issuing shows the accept link to copy and share manually.

@@ -104,6 +104,30 @@ export async function getProject(projectId: string): Promise<ProjectDto> {
   return res.data
 }
 
+export interface OrgManagerDto {
+  userId: string
+  email: string | null
+  displayName: string | null
+  grantedAt: string
+}
+
+/** List an organisation's managers (manager-of-org or admin). */
+export async function listOrgManagers(orgId: string): Promise<OrgManagerDto[]> {
+  const res = await http.get<OrgManagerDto[]>(`/organisations/${orgId}/managers`)
+  return res.data
+}
+
+/** Assign an existing user (by email) as a manager of the organisation. */
+export async function assignOrgManager(orgId: string, email: string): Promise<OrgManagerDto> {
+  const res = await http.post<OrgManagerDto>(`/organisations/${orgId}/managers`, { email })
+  return res.data
+}
+
+/** Remove a manager from the organisation. */
+export async function removeOrgManager(orgId: string, userId: string): Promise<void> {
+  await http.delete(`/organisations/${orgId}/managers/${userId}`)
+}
+
 export async function createProject(
   orgId: string,
   body: CreateProjectRequest,

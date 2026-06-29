@@ -6,6 +6,7 @@ import Organisations from '@/views/Organisations.vue'
 import OrganisationDetail from '@/views/OrganisationDetail.vue'
 import CreateOrganisation from '@/views/CreateOrganisation.vue'
 import CreateProject from '@/views/CreateProject.vue'
+import ProjectDetail from '@/views/ProjectDetail.vue'
 import AcceptInvitation from '@/views/AcceptInvitation.vue'
 import Invitations from '@/views/Invitations.vue'
 
@@ -26,6 +27,12 @@ export function createAppRouter() {
         path: '/orgs/:orgId/projects/new',
         name: 'project-new',
         component: CreateProject,
+      },
+      // Must come after '/projects/new' so 'new' is not captured as a project id.
+      {
+        path: '/orgs/:orgId/projects/:projectId',
+        name: 'project',
+        component: ProjectDetail,
       },
       { path: '/invitations', name: 'invitations', component: Invitations },
       // Authenticated: the guard bounces an anonymous visitor to login, preserving ?token= so they

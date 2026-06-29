@@ -99,6 +99,11 @@ export async function listProjects(orgId: string): Promise<ProjectDto[]> {
   return res.data
 }
 
+export async function getProject(projectId: string): Promise<ProjectDto> {
+  const res = await http.get<ProjectDto>(`/projects/${projectId}`)
+  return res.data
+}
+
 export async function createProject(
   orgId: string,
   body: CreateProjectRequest,
@@ -170,6 +175,29 @@ export async function listIssuedInvitations(): Promise<InvitationSummaryDto[]> {
 /** Accept a received invitation by id (the inbox has no raw token). */
 export async function acceptInvitationById(id: string): Promise<AcceptInvitationResultDto> {
   const res = await http.post<AcceptInvitationResultDto>(`/invitations/${id}/accept`)
+  return res.data
+}
+
+/** The result of issuing an invitation — carries the raw token exactly once (SMTP is deferred). */
+export interface IssuedInvitationDto {
+  id: string
+  projectId: string
+  email: string
+  role: string
+  status: string
+  expiresAt: string
+  token: string
+}
+
+/** Invitations for a single project (manager-of-org or admin). */
+export async function listProjectInvitations(projectId: string): Promise<InvitationSummaryDto[]> {
+  const res = await http.get<InvitationSummaryDto[]>(`/projects/${projectId}/invitations`)
+  return res.data
+}
+
+/** Invite an email to a project as curator. Returns the token to relay (no email is sent yet). */
+export async function issueInvitation(projectId: string, email: string): Promise<IssuedInvitationDto> {
+  const res = await http.post<IssuedInvitationDto>(`/projects/${projectId}/invitations`, { email })
   return res.data
 }
 

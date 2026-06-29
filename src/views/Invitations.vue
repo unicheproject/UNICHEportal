@@ -10,6 +10,7 @@ import {
 } from '@/api/catalogue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatDate } from '@/lib/format'
 
 const authzStore = useAuthzStore()
 
@@ -92,7 +93,7 @@ onMounted(load)
             </span>
           </CardHeader>
           <CardContent class="flex items-center justify-between text-sm text-muted-foreground">
-            <span>Expires {{ new Date(invite.expiresAt).toLocaleDateString() }}</span>
+            <span>Expires {{ formatDate(invite.expiresAt) }}</span>
             <Button
               v-if="invite.status === 'PENDING'"
               size="sm"
@@ -127,7 +128,7 @@ onMounted(load)
             </span>
           </CardHeader>
           <CardContent class="text-sm text-muted-foreground">
-            Expires {{ new Date(invite.expiresAt).toLocaleDateString() }}
+            Expires {{ formatDate(invite.expiresAt) }}
           </CardContent>
         </Card>
       </section>

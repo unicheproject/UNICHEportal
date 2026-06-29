@@ -46,10 +46,13 @@ email, accepted in-app with one click) and *Issued by you* (invitations you've s
 Accepting invalidates and re-fetches `/me/authorization` so the new membership appears immediately
 (platform-wide propagation).
 
-You can also accept via an emailed link: open `/invitations/accept?token=<token>` (the token is
-returned once by `POST /projects/{id}/invitations`). If you open it signed out, the router preserves
-the token through the IdP login and lands you back on the accept page. *(Issuing from the UI is not
-built yet — invitations are created via the Catalogue API for now.)*
+**Issuing invitations.** Open a project (Organisations → an org → a project). Managers of the org
+(and admins) get an **Invite a curator** form there, plus the list of that project's invitations.
+Because SMTP isn't wired up yet, issuing shows the accept link to copy and share manually.
+
+You can also accept via that link directly: `/invitations/accept?token=<token>`. If you open it
+signed out, the router preserves the token through the IdP login and lands you back on the accept
+page.
 
 > **Why `*.localhost`?** Browsers resolve any `*.localhost` name to loopback automatically (RFC 6761),
 > so no hosts-file edit is needed — important on Windows/WSL where the browser cannot resolve

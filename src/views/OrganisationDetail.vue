@@ -76,19 +76,26 @@ onMounted(async () => {
         </Card>
 
         <div v-else class="grid gap-4 sm:grid-cols-2">
-          <Card v-for="project in projects" :key="project.id" class="h-full">
-            <CardHeader>
-              <CardTitle>{{ project.name }}</CardTitle>
-            </CardHeader>
-            <CardContent class="space-y-1 text-sm text-muted-foreground">
-              <div>{{ project.slug }}</div>
-              <div>
-                Tool:
-                <span class="font-medium text-foreground">{{ project.tool.name }}</span>
-              </div>
-              <div>Status: {{ project.status }}</div>
-            </CardContent>
-          </Card>
+          <RouterLink
+            v-for="project in projects"
+            :key="project.id"
+            :to="`/orgs/${orgId}/projects/${project.id}`"
+            class="block"
+          >
+            <Card class="h-full hover:border-primary">
+              <CardHeader>
+                <CardTitle>{{ project.name }}</CardTitle>
+              </CardHeader>
+              <CardContent class="space-y-1 text-sm text-muted-foreground">
+                <div>{{ project.slug }}</div>
+                <div>
+                  Tool:
+                  <span class="font-medium text-foreground">{{ project.tool.name }}</span>
+                </div>
+                <div>Status: {{ project.status }}</div>
+              </CardContent>
+            </Card>
+          </RouterLink>
         </div>
       </section>
     </template>

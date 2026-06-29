@@ -6,8 +6,9 @@ identity/authorization adapter** (`src/platform/`) that every authoring tool wil
 
 > One of three independent repos: `uniche-idp`, `uniche-catalogue`, **uniche-portal** (this).
 
-This pass implements **Phases 0–2**: PKCE login, the reusable adapter, and the Dashboard. Browsing
-orgs/projects, creating projects, and accepting invitations are later phases.
+This pass implements **Phases 0–4**: PKCE login, the reusable adapter, the Dashboard, browsing
+organisations & projects, and creating them (actions gated by the adapter's `can()`). Accepting
+invitations is a later phase.
 
 ## Architecture
 
@@ -34,7 +35,10 @@ npm run dev        # serves on port 5173 (HMR)
 Open the app at **http://uniche-portal.localhost:5173** and sign in as `admin@uniche.test` / `admin`
 (or `curator@uniche.test` / `curator`). The Dashboard shows the profile and the authorization
 context resolved by the Catalogue: admin → `platform admin: yes`; curator → no orgs/memberships
-(authenticated ≠ authorized).
+(authenticated ≠ authorized). The **Organisations** tab lists the orgs you can reach and their
+projects; as a platform admin you can create an organisation, and as a manager-of-org (or admin) the
+**New project** button appears — both buttons are gated client-side by `can()` and re-enforced by
+the Catalogue.
 
 > **Why `*.localhost`?** Browsers resolve any `*.localhost` name to loopback automatically (RFC 6761),
 > so no hosts-file edit is needed — important on Windows/WSL where the browser cannot resolve

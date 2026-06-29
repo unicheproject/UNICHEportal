@@ -43,9 +43,73 @@ export interface OrganisationDto {
   name: string
   slug: string
   status: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface ProjectDto {
+  id: string
+  orgId: string
+  name: string
+  slug: string
+  status: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface CreateNamedRequest {
+  name: string
+  slug: string
 }
 
 export async function listOrganisations(): Promise<OrganisationDto[]> {
   const res = await http.get<OrganisationDto[]>('/organisations')
   return res.data
+}
+
+export async function getOrganisation(orgId: string): Promise<OrganisationDto> {
+  const res = await http.get<OrganisationDto>(`/organisations/${orgId}`)
+  return res.data
+}
+
+export async function createOrganisation(body: CreateNamedRequest): Promise<OrganisationDto> {
+  const res = await http.post<OrganisationDto>('/organisations', body)
+  return res.data
+}
+
+export async function listProjects(orgId: string): Promise<ProjectDto[]> {
+  const res = await http.get<ProjectDto[]>(`/organisations/${orgId}/projects`)
+  return res.data
+}
+
+export async function createProject(
+  orgId: string,
+  body: CreateNamedRequest,
+): Promise<ProjectDto> {
+  const res = await http.post<ProjectDto>(`/organisations/${orgId}/projects`, body)
+  return res.data
+}
+
+/** The Catalogue's error envelope (common/ErrorEnvelope): code + message + per-field details. */
+interface ErrorEnvelope {
+  code?: string
+  message?: string
+  correlationId?: string
+  details?: string[]
+}
+
+/**
+ * Turn an axios/Catalogue error into a human message. The Catalogue returns an envelope of
+ * `{ code, message, details[] }`; prefer the field-level `details`, then `message`, then a
+ * status-based fallback for the cases (401/403) that have no useful body.
+ */
+export function describeError(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const body = error.response?.data as ErrorEnvelope | undefined
+    if (body?.details?.length) return body.details.join('; ')
+    if (body?.message) return body.message
+    if (error.response?.status === 403) return 'You are not allowed to do that.'
+    return error.message
+  }
+  return error instanceof Error ? error.message : 'Unexpected error'
 }

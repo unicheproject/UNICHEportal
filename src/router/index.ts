@@ -2,6 +2,10 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import Dashboard from '@/views/Dashboard.vue'
 import Login from '@/views/Login.vue'
+import Organisations from '@/views/Organisations.vue'
+import OrganisationDetail from '@/views/OrganisationDetail.vue'
+import CreateOrganisation from '@/views/CreateOrganisation.vue'
+import CreateProject from '@/views/CreateProject.vue'
 
 // IMPORTANT: created via a factory, not at module load. createWebHistory() captures the current
 // URL at creation time; if the router were created while the post-login OIDC fragment
@@ -13,6 +17,14 @@ export function createAppRouter() {
     routes: [
       { path: '/login', name: 'login', component: Login, meta: { public: true } },
       { path: '/', name: 'dashboard', component: Dashboard },
+      { path: '/orgs', name: 'organisations', component: Organisations },
+      { path: '/orgs/new', name: 'organisation-new', component: CreateOrganisation },
+      { path: '/orgs/:orgId', name: 'organisation', component: OrganisationDetail },
+      {
+        path: '/orgs/:orgId/projects/new',
+        name: 'project-new',
+        component: CreateProject,
+      },
     ],
   })
 

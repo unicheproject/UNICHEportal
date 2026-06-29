@@ -142,6 +142,37 @@ export async function acceptInvitation(token: string): Promise<AcceptInvitationR
   return res.data
 }
 
+export interface InvitationSummaryDto {
+  id: string
+  projectId: string
+  projectName: string
+  orgId: string
+  orgName: string
+  email: string
+  role: string
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED'
+  expiresAt: string
+  createdAt: string
+}
+
+/** Invitations addressed to the signed-in user (the recipient inbox). */
+export async function listReceivedInvitations(): Promise<InvitationSummaryDto[]> {
+  const res = await http.get<InvitationSummaryDto[]>('/invitations')
+  return res.data
+}
+
+/** Invitations the signed-in user has issued, across all their projects. */
+export async function listIssuedInvitations(): Promise<InvitationSummaryDto[]> {
+  const res = await http.get<InvitationSummaryDto[]>('/invitations/issued')
+  return res.data
+}
+
+/** Accept a received invitation by id (the inbox has no raw token). */
+export async function acceptInvitationById(id: string): Promise<AcceptInvitationResultDto> {
+  const res = await http.post<AcceptInvitationResultDto>(`/invitations/${id}/accept`)
+  return res.data
+}
+
 /** The Catalogue's error envelope (common/ErrorEnvelope): code + message + per-field details. */
 interface ErrorEnvelope {
   code?: string

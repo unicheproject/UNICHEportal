@@ -40,12 +40,16 @@ projects; as a platform admin you can create an organisation, and as a manager-o
 **New project** button appears — both buttons are gated client-side by `can()` and re-enforced by
 the Catalogue.
 
-**Accepting an invitation.** Issue one against the Catalogue (`POST /projects/{id}/invitations`
-returns the token once), then open `/invitations/accept?token=<token>` while signed in as the
-invited user. The view previews the project/org/role, accepts on confirm, then invalidates and
-re-fetches `/me/authorization` so the new membership appears immediately (platform-wide
-propagation). If you open the link signed out, the router preserves the token through the IdP
-login and lands you back on the accept page.
+**Invitations.** The header has a profile button (account details + sign out) and an
+**Invitations** tab. That page has two sections: *Sent to you* (invitations addressed to your
+email, accepted in-app with one click) and *Issued by you* (invitations you've sent, with status).
+Accepting invalidates and re-fetches `/me/authorization` so the new membership appears immediately
+(platform-wide propagation).
+
+You can also accept via an emailed link: open `/invitations/accept?token=<token>` (the token is
+returned once by `POST /projects/{id}/invitations`). If you open it signed out, the router preserves
+the token through the IdP login and lands you back on the accept page. *(Issuing from the UI is not
+built yet — invitations are created via the Catalogue API for now.)*
 
 > **Why `*.localhost`?** Browsers resolve any `*.localhost` name to loopback automatically (RFC 6761),
 > so no hosts-file edit is needed — important on Windows/WSL where the browser cannot resolve

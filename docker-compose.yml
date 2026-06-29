@@ -1,0 +1,40 @@
+# UNICHE Platform Portal — brings up ONLY the SPA host (nginx).
+# The IdP and Catalogue run from their own repos; the browser reaches them at the configured URLs.
+#
+# Prerequisites:
+#   docker network create uniche          # once per host
+#   (uniche-idp and uniche-catalogue stacks running)
+#   cp .env.example .env
+# Then:
+#   docker compose up -d --build
+name: uniche-portal
+
+services:
+  portal-web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: uniche/portal:0.1.0
+    environment:
+      # These are baked into /config.js at start and consumed by the BROWSER.
+      # IDP_URL must equal the issuer the Catalogue validates (issuer-consistency rule).
+      IDP_URL: ${IDP_URL:-http://host.docker.internal:8081}
+      REALM: ${REALM:-uniche}
+      CLIENT_ID: ${CLIENT_ID:-portal-web}
+      AUDIENCE: ${AUDIENCE:-uniche-platform}
+      CATALOGUE_URL: ${CATALOGUE_URL:-http://localhost:8080}
+    ports:
+      - "${PORTAL_PORT:-8082}:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks: [uniche]
+
+networks:
+  uniche:
+    external: true

@@ -1,0 +1,74 @@
+# UNICHE Platform Portal
+
+A thin **Vue 3 SPA** (public OIDC client, no backend) that authenticates against the UNICHE IdP and
+exercises the Org & Project Catalogue API end to end. It also ships the **reusable
+identity/authorization adapter** (`src/platform/`) that every authoring tool will reuse (FS-IAM-04).
+
+> One of three independent repos: `uniche-idp`, `uniche-catalogue`, **uniche-portal** (this).
+
+This pass implements **Phases 0–2**: PKCE login, the reusable adapter, and the Dashboard. Browsing
+orgs/projects, creating projects, and accepting invitations are later phases.
+
+## Architecture
+
+```
+Browser ── Vue SPA (public PKCE client) ──► UNICHE IdP   (login, in-memory tokens, silent refresh)
+                         └── Bearer (aud: uniche-platform) ──► Catalogue REST (the only backend)
+```
+
+No Portal backend. Tokens are held in memory (never localStorage). The Catalogue resolves
+authorization; the adapter caches `GET /me/authorization` (short TTL + ETag) and evaluates the same
+platform rule locally via `can()`.
+
+## Run order (local dev)
+
+```bash
+docker network create uniche                                   # once per host
+echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts  # issuer/browser consistency
+# 1) start uniche-idp     (its repo)
+# 2) start uniche-catalogue (its repo)
+# 3) this repo:
+npm install
+npm run dev        # http://localhost:5173  (HMR)
+```
+
+Open the app at **http://localhost:5173** and sign in as `admin@uniche.test` / `admin`
+(or `curator@uniche.test` / `curator`). The Dashboard shows the profile and the authorization
+context resolved by the Catalogue: admin → `platform admin: yes`; curator → no orgs/memberships
+(authenticated ≠ authorized).
+
+### All-in-one container
+
+```bash
+cp .env.example .env
+docker compose up -d --build      # serves the built SPA on http://localhost:8082
+```
+
+Runtime config (`IDP_URL`, `CATALOGUE_URL`, realm, client id, audience) is injected into `/config.js`
+at container start, so the **same image** works across environments without a rebuild.
+`IDP_URL` must equal the issuer the Catalogue validates against.
+
+## The reusable adapter (`src/platform/`)
+
+- **`auth/`** — wraps `keycloak-js`: PKCE login/logout, in-memory token store, silent refresh,
+  and a token accessor used by the axios bearer interceptor (`src/api/catalogue.ts`).
+- **`authz/`** — `can(ctx, action, ref)` (the platform rule, pure & unit-tested) and
+  `AuthorizationCache` (short-TTL + ETag revalidation over `GET /me/authorization`).
+
+Kept free of Vue-specific imports so authoring tools can reuse it directly.
+
+## Tests
+
+```bash
+npm run test     # Vitest: can() rule (admin/manager/member/deny) + the TTL/ETag cache
+```
+
+## Tech & pinning
+
+Vue 3.5 + TS, Vite 6, Vue Router 4.5, Pinia 2.3, keycloak-js 26.1, axios 1.7; UI = shadcn-vue-style
+components (built on reka-ui) + Tailwind 3.4. Exact versions in `package.json`; `package-lock.json`
+committed; `engines.node` set; CI uses `npm ci`. Docker images pinned by tag **and** `@sha256` digest.
+No `latest`; no tokens in web storage; no realm definition in this repo.
+
+UI components under `src/components/ui/` follow shadcn-vue conventions (component source committed,
+not a runtime dependency); add more with the shadcn-vue CLI.

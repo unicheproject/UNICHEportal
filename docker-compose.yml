@@ -18,11 +18,11 @@ services:
     environment:
       # These are baked into /config.js at start and consumed by the BROWSER.
       # IDP_URL must equal the issuer the Catalogue validates (issuer-consistency rule).
-      IDP_URL: ${IDP_URL:-http://host.docker.internal:8081}
+      IDP_URL: ${IDP_URL:-http://uniche-idp.localhost:8081}
       REALM: ${REALM:-uniche}
       CLIENT_ID: ${CLIENT_ID:-portal-web}
       AUDIENCE: ${AUDIENCE:-uniche-platform}
-      CATALOGUE_URL: ${CATALOGUE_URL:-http://localhost:8080}
+      CATALOGUE_URL: ${CATALOGUE_URL:-http://uniche-catalogue.localhost:8080}
     ports:
       - "${PORTAL_PORT:-8082}:80"
     extra_hosts:

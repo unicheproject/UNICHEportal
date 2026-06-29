@@ -6,12 +6,12 @@ set -e
 
 cat > /usr/share/nginx/html/config.js <<EOF
 window.__UNICHE_CONFIG__ = {
-  IDP_URL: "${IDP_URL:-http://host.docker.internal:8081}",
+  IDP_URL: "${IDP_URL:-http://uniche-idp.localhost:8081}",
   REALM: "${REALM:-uniche}",
   CLIENT_ID: "${CLIENT_ID:-portal-web}",
   AUDIENCE: "${AUDIENCE:-uniche-platform}",
-  CATALOGUE_URL: "${CATALOGUE_URL:-http://localhost:8080}"
+  CATALOGUE_URL: "${CATALOGUE_URL:-http://uniche-catalogue.localhost:8080}"
 };
 EOF
 
-echo "[uniche] wrote runtime config: IDP_URL=${IDP_URL:-http://host.docker.internal:8081} CATALOGUE_URL=${CATALOGUE_URL:-http://localhost:8080}"
+echo "[uniche] wrote runtime config: IDP_URL=${IDP_URL:-http://uniche-idp.localhost:8081} CATALOGUE_URL=${CATALOGUE_URL:-http://uniche-catalogue.localhost:8080}"

@@ -24,24 +24,30 @@ platform rule locally via `can()`.
 
 ```bash
 docker network create uniche                                   # once per host
-echo "127.0.0.1 host.docker.internal" | sudo tee -a /etc/hosts  # issuer/browser consistency
 # 1) start uniche-idp     (its repo)
 # 2) start uniche-catalogue (its repo)
 # 3) this repo:
 npm install
-npm run dev        # http://localhost:5173  (HMR)
+npm run dev        # serves on port 5173 (HMR)
 ```
 
-Open the app at **http://localhost:5173** and sign in as `admin@uniche.test` / `admin`
+Open the app at **http://uniche-portal.localhost:5173** and sign in as `admin@uniche.test` / `admin`
 (or `curator@uniche.test` / `curator`). The Dashboard shows the profile and the authorization
 context resolved by the Catalogue: admin → `platform admin: yes`; curator → no orgs/memberships
 (authenticated ≠ authorized).
+
+> **Why `*.localhost`?** Browsers resolve any `*.localhost` name to loopback automatically (RFC 6761),
+> so no hosts-file edit is needed — important on Windows/WSL where the browser cannot resolve
+> `host.docker.internal`. The IdP issuer is pinned to `uniche-idp.localhost` and the Catalogue
+> remaps it to the host gateway inside its container, keeping `iss` identical on both sides.
+> Use the `uniche-portal.localhost` / `uniche-idp.localhost` / `uniche-catalogue.localhost` URLs
+> (not bare `localhost`) so the issuer and CORS origins match.
 
 ### All-in-one container
 
 ```bash
 cp .env.example .env
-docker compose up -d --build      # serves the built SPA on http://localhost:8082
+docker compose up -d --build      # serves the built SPA on http://uniche-portal.localhost:8082
 ```
 
 Runtime config (`IDP_URL`, `CATALOGUE_URL`, realm, client id, audience) is injected into `/config.js`

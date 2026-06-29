@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useAuthzStore } from '@/stores/authz'
+import { getOrganisation, getProject } from '@/api/catalogue'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 const authStore = useAuthStore()
@@ -10,7 +12,36 @@ const authzStore = useAuthzStore()
 const { profile } = storeToRefs(authStore)
 const { context, loading, error } = storeToRefs(authzStore)
 
-onMounted(() => authzStore.load())
+// The authorization context carries only ids (it's the hot-path authz data). Resolve display
+// names here for the UI, falling back to the id if a lookup is unavailable.
+const orgNames = ref<Record<string, string>>({})
+const projectNames = ref<Record<string, string>>({})
+
+async function resolveNames() {
+  const ctx = context.value
+  if (!ctx) return
+  await Promise.all([
+    ...ctx.managedOrganisations.map(async (orgId) => {
+      try {
+        orgNames.value[orgId] = (await getOrganisation(orgId)).name
+      } catch {
+        /* keep the id as the fallback label */
+      }
+    }),
+    ...ctx.projectMemberships.map(async (m) => {
+      try {
+        projectNames.value[m.projectId] = (await getProject(m.projectId)).name
+      } catch {
+        /* keep the id as the fallback label */
+      }
+    }),
+  ])
+}
+
+onMounted(async () => {
+  await authzStore.load()
+  await resolveNames()
+})
 </script>
 
 <template>
@@ -48,7 +79,11 @@ onMounted(() => authzStore.load())
           <div>
             <div class="text-muted-foreground">Managed organisations</div>
             <ul v-if="context.managedOrganisations.length" class="ml-4 list-disc">
-              <li v-for="orgId in context.managedOrganisations" :key="orgId" class="break-all">{{ orgId }}</li>
+              <li v-for="orgId in context.managedOrganisations" :key="orgId">
+                <RouterLink :to="`/orgs/${orgId}`" class="text-primary hover:underline">
+                  {{ orgNames[orgId] ?? orgId }}
+                </RouterLink>
+              </li>
             </ul>
             <p v-else class="ml-4 text-muted-foreground">none</p>
           </div>
@@ -56,8 +91,14 @@ onMounted(() => authzStore.load())
           <div>
             <div class="text-muted-foreground">Project memberships</div>
             <ul v-if="context.projectMemberships.length" class="ml-4 list-disc">
-              <li v-for="m in context.projectMemberships" :key="m.projectId" class="break-all">
-                {{ m.projectId }} ({{ m.role }})
+              <li v-for="m in context.projectMemberships" :key="m.projectId">
+                <RouterLink
+                  :to="`/orgs/${m.orgId}/projects/${m.projectId}`"
+                  class="text-primary hover:underline"
+                >
+                  {{ projectNames[m.projectId] ?? m.projectId }}
+                </RouterLink>
+                <span class="text-muted-foreground">({{ m.role.toLowerCase() }})</span>
               </li>
             </ul>
             <p v-else class="ml-4 text-muted-foreground">none</p>

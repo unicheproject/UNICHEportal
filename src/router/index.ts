@@ -6,6 +6,7 @@ import Organisations from '@/views/Organisations.vue'
 import OrganisationDetail from '@/views/OrganisationDetail.vue'
 import CreateOrganisation from '@/views/CreateOrganisation.vue'
 import CreateProject from '@/views/CreateProject.vue'
+import AcceptInvitation from '@/views/AcceptInvitation.vue'
 
 // IMPORTANT: created via a factory, not at module load. createWebHistory() captures the current
 // URL at creation time; if the router were created while the post-login OIDC fragment
@@ -25,6 +26,9 @@ export function createAppRouter() {
         name: 'project-new',
         component: CreateProject,
       },
+      // Authenticated: the guard bounces an anonymous visitor to login, preserving ?token= so they
+      // land back here after signing in (the token survives the OIDC redirect/URL cleanup).
+      { path: '/invitations/accept', name: 'accept-invitation', component: AcceptInvitation },
     ],
   })
 

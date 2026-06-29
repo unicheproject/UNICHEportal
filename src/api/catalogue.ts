@@ -112,6 +112,36 @@ export async function listTools(): Promise<ToolDto[]> {
   return res.data
 }
 
+export interface InvitationLookupDto {
+  projectId: string
+  projectName: string
+  orgId: string
+  orgName: string
+  email: string
+  role: string
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED'
+  expiresAt: string
+}
+
+export interface AcceptInvitationResultDto {
+  projectId: string
+  projectName: string
+  orgId: string
+  role: string
+}
+
+/** Preview an invitation by its token (no side effects). */
+export async function lookupInvitation(token: string): Promise<InvitationLookupDto> {
+  const res = await http.get<InvitationLookupDto>('/invitations/lookup', { params: { token } })
+  return res.data
+}
+
+/** Accept an invitation, binding it to the signed-in user and creating the membership. */
+export async function acceptInvitation(token: string): Promise<AcceptInvitationResultDto> {
+  const res = await http.post<AcceptInvitationResultDto>('/invitations/accept', { token })
+  return res.data
+}
+
 /** The Catalogue's error envelope (common/ErrorEnvelope): code + message + per-field details. */
 interface ErrorEnvelope {
   code?: string

@@ -6,9 +6,9 @@ identity/authorization adapter** (`src/platform/`) that every authoring tool wil
 
 > One of three independent repos: `uniche-idp`, `uniche-catalogue`, **uniche-portal** (this).
 
-This pass implements **Phases 0–4**: PKCE login, the reusable adapter, the Dashboard, browsing
-organisations & projects, and creating them (actions gated by the adapter's `can()`). Accepting
-invitations is a later phase.
+This pass implements **Phases 0–5**: PKCE login, the reusable adapter, the Dashboard, browsing
+organisations & projects, creating them (actions gated by the adapter's `can()`), and accepting a
+project invitation. Polish + Playwright e2e + prod-image hardening (Phase 6) is the remaining work.
 
 ## Architecture
 
@@ -39,6 +39,13 @@ context resolved by the Catalogue: admin → `platform admin: yes`; curator → 
 projects; as a platform admin you can create an organisation, and as a manager-of-org (or admin) the
 **New project** button appears — both buttons are gated client-side by `can()` and re-enforced by
 the Catalogue.
+
+**Accepting an invitation.** Issue one against the Catalogue (`POST /projects/{id}/invitations`
+returns the token once), then open `/invitations/accept?token=<token>` while signed in as the
+invited user. The view previews the project/org/role, accepts on confirm, then invalidates and
+re-fetches `/me/authorization` so the new membership appears immediately (platform-wide
+propagation). If you open the link signed out, the router preserves the token through the IdP
+login and lands you back on the accept page.
 
 > **Why `*.localhost`?** Browsers resolve any `*.localhost` name to loopback automatically (RFC 6761),
 > so no hosts-file edit is needed — important on Windows/WSL where the browser cannot resolve

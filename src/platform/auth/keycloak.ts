@@ -30,12 +30,34 @@ export async function initAuth(): Promise<boolean> {
     return kc.authenticated ?? false
   }
   initialised = true
-  return kc.init({
+  const authenticated = await kc.init({
     onLoad: 'check-sso',
     pkceMethod: 'S256',
     silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
     checkLoginIframe: false,
   })
+  // The authorization code has already been exchanged for tokens by now, so the OIDC
+  // response params left in the URL by the redirect are no longer needed — strip them
+  // for a clean address bar (keycloak-js does not always do this reliably).
+  cleanOidcParamsFromUrl()
+  return authenticated
+}
+
+const OIDC_RESPONSE_KEYS = ['code', 'state', 'session_state', 'iss', 'error', 'error_description']
+
+function cleanOidcParamsFromUrl(): void {
+  const { pathname, search, hash } = window.location
+  const fragmentHasOidc = /[#&](state|code|session_state|iss|error)=/.test(hash)
+  const query = new URLSearchParams(search)
+  const queryHasOidc = OIDC_RESPONSE_KEYS.some((k) => query.has(k))
+  if (!fragmentHasOidc && !queryHasOidc) {
+    return
+  }
+  OIDC_RESPONSE_KEYS.forEach((k) => query.delete(k))
+  const cleanedSearch = query.toString()
+  // Drop the fragment entirely (OIDC uses fragment response mode) and any stray query params.
+  const cleanedUrl = pathname + (cleanedSearch ? `?${cleanedSearch}` : '')
+  window.history.replaceState(window.history.state, document.title, cleanedUrl)
 }
 
 export function login(redirectPath?: string): void {

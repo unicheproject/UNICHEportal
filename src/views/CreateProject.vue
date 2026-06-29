@@ -4,8 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   createProject,
   getOrganisation,
+  listTools,
   describeError,
   type OrganisationDto,
+  type ToolDto,
 } from '@/api/catalogue'
 import { slugify } from '@/lib/slug'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -17,8 +19,10 @@ const router = useRouter()
 const orgId = route.params.orgId as string
 
 const org = ref<OrganisationDto | null>(null)
+const tools = ref<ToolDto[]>([])
 const name = ref('')
 const slug = ref('')
+const toolSlug = ref('')
 const slugEdited = ref(false)
 const submitting = ref(false)
 const error = ref<string | null>(null)
@@ -34,13 +38,23 @@ onMounted(async () => {
   } catch {
     /* heading just falls back to the id */
   }
+  // Every project must be bound to one authoring tool — load the registry to choose from.
+  try {
+    tools.value = await listTools()
+  } catch (e) {
+    error.value = describeError(e)
+  }
 })
 
 async function submit() {
   submitting.value = true
   error.value = null
   try {
-    await createProject(orgId, { name: name.value.trim(), slug: slug.value.trim() })
+    await createProject(orgId, {
+      name: name.value.trim(),
+      slug: slug.value.trim(),
+      toolSlug: toolSlug.value,
+    })
     router.push(`/orgs/${orgId}`)
   } catch (e) {
     error.value = describeError(e)
@@ -81,13 +95,30 @@ async function submit() {
             </p>
           </div>
 
+          <div class="space-y-1.5">
+            <label for="project-tool" class="text-sm font-medium">Authoring tool</label>
+            <select
+              id="project-tool"
+              v-model="toolSlug"
+              class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="" disabled>Select a tool…</option>
+              <option v-for="tool in tools" :key="tool.slug" :value="tool.slug">
+                {{ tool.name }}
+              </option>
+            </select>
+            <p class="text-xs text-muted-foreground">
+              Each project is built with exactly one authoring tool. This cannot be changed later.
+            </p>
+          </div>
+
           <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
 
           <div class="flex justify-end gap-2">
             <RouterLink :to="`/orgs/${orgId}`" :class="buttonVariants({ variant: 'outline' })">
               Cancel
             </RouterLink>
-            <Button type="submit" :disabled="submitting || !name || !slug">
+            <Button type="submit" :disabled="submitting || !name || !slug || !toolSlug">
               {{ submitting ? 'Creating…' : 'Create' }}
             </Button>
           </div>

@@ -82,6 +82,10 @@ onMounted(async () => {
             </CardHeader>
             <CardContent class="space-y-1 text-sm text-muted-foreground">
               <div>{{ project.slug }}</div>
+              <div>
+                Tool:
+                <span class="font-medium text-foreground">{{ project.tool.name }}</span>
+              </div>
               <div>Status: {{ project.status }}</div>
             </CardContent>
           </Card>

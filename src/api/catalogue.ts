@@ -47,12 +47,24 @@ export interface OrganisationDto {
   updatedAt?: string
 }
 
+export interface ToolDto {
+  id: string
+  slug: string
+  name: string
+  category: string
+  oidcClientId?: string | null
+  baseUrl?: string | null
+  runtimeApiUrl?: string | null
+  status: string
+}
+
 export interface ProjectDto {
   id: string
   orgId: string
   name: string
   slug: string
   status: string
+  tool: ToolDto
   createdAt?: string
   updatedAt?: string
 }
@@ -60,6 +72,11 @@ export interface ProjectDto {
 export interface CreateNamedRequest {
   name: string
   slug: string
+}
+
+/** A project is bound to exactly one authoring tool, chosen from the registry by slug. */
+export interface CreateProjectRequest extends CreateNamedRequest {
+  toolSlug: string
 }
 
 export async function listOrganisations(): Promise<OrganisationDto[]> {
@@ -84,9 +101,14 @@ export async function listProjects(orgId: string): Promise<ProjectDto[]> {
 
 export async function createProject(
   orgId: string,
-  body: CreateNamedRequest,
+  body: CreateProjectRequest,
 ): Promise<ProjectDto> {
   const res = await http.post<ProjectDto>(`/organisations/${orgId}/projects`, body)
+  return res.data
+}
+
+export async function listTools(): Promise<ToolDto[]> {
+  const res = await http.get<ToolDto[]>('/tools')
   return res.data
 }
 

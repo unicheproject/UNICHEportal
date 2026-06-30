@@ -78,6 +78,24 @@ Runtime config (`IDP_URL`, `CATALOGUE_URL`, realm, client id, audience) is injec
 at container start, so the **same image** works across environments without a rebuild.
 `IDP_URL` must equal the issuer the Catalogue validates against.
 
+**Editing.** Each page has an inline edit form to **rename** the entity: an admin renames an
+organisation; a manager-of-org (or admin) renames a project. The slug (and a project's tool) are
+fixed and shown read-only. Edit permission mirrors create permission in each case.
+
+Organisation and project **lists show the branding image** (a small thumbnail) when one is set,
+fetched as an authenticated blob via the shared `AuthedImage` component.
+
+**Deleting & restoring.** A project page's *Settings* section lets a manager-of-org (or admin)
+**delete the project**; an organisation page lets a **platform admin delete the organisation** (only
+once it has no projects — the button is otherwise disabled). Deletes are **soft**: the record is
+hidden but recoverable. Every delete goes through a confirmation dialog (`ConfirmDialog`). Admins
+restore from the **Deleted projects** section on an org page and the **Show deleted** toggle on the
+organisations list.
+
+**Branding images.** Organisations and projects can carry an optional image (set on the create form
+or from the page's *Settings*). Tokens live in memory, so images are fetched as authenticated blobs
+and shown via object URLs (`src/lib/useAuthedImage.ts`), not a bare `<img src>`.
+
 ## The reusable adapter (`src/platform/`)
 
 - **`auth/`** — wraps `keycloak-js`: PKCE login/logout, in-memory token store, silent refresh,

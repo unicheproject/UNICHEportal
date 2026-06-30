@@ -43,6 +43,7 @@ export interface OrganisationDto {
   name: string
   slug: string
   status: string
+  hasImage?: boolean
   createdAt?: string
   updatedAt?: string
 }
@@ -64,6 +65,7 @@ export interface ProjectDto {
   name: string
   slug: string
   status: string
+  hasImage?: boolean
   tool: ToolDto
   createdAt?: string
   updatedAt?: string
@@ -92,6 +94,48 @@ export async function getOrganisation(orgId: string): Promise<OrganisationDto> {
 export async function createOrganisation(body: CreateNamedRequest): Promise<OrganisationDto> {
   const res = await http.post<OrganisationDto>('/organisations', body)
   return res.data
+}
+
+/** Edit an organisation's name (platform admin only); the slug is immutable. */
+export async function updateOrganisation(orgId: string, body: { name: string }): Promise<OrganisationDto> {
+  const res = await http.put<OrganisationDto>(`/organisations/${orgId}`, body)
+  return res.data
+}
+
+/** Soft-delete an empty organisation (platform admin only). */
+export async function deleteOrganisation(orgId: string): Promise<void> {
+  await http.delete(`/organisations/${orgId}`)
+}
+
+/** Soft-deleted organisations awaiting restore (platform admin only). */
+export async function listDeletedOrganisations(): Promise<OrganisationDto[]> {
+  const res = await http.get<OrganisationDto[]>('/organisations/deleted')
+  return res.data
+}
+
+/** Restore a soft-deleted organisation (platform admin only). */
+export async function restoreOrganisation(orgId: string): Promise<OrganisationDto> {
+  const res = await http.post<OrganisationDto>(`/organisations/${orgId}/restore`)
+  return res.data
+}
+
+/** Set or replace the organisation's branding image (manager-of-org or admin). */
+export async function uploadOrganisationImage(orgId: string, file: File): Promise<OrganisationDto> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await http.post<OrganisationDto>(`/organisations/${orgId}/image`, form)
+  return res.data
+}
+
+/** Remove the organisation's branding image (manager-of-org or admin). */
+export async function removeOrganisationImage(orgId: string): Promise<void> {
+  await http.delete(`/organisations/${orgId}/image`)
+}
+
+/** Fetch the organisation's image bytes (bearer-authenticated; for an object URL). */
+export async function fetchOrganisationImage(orgId: string): Promise<Blob> {
+  const res = await http.get(`/organisations/${orgId}/image`, { responseType: 'blob' })
+  return res.data as Blob
 }
 
 export async function listProjects(orgId: string): Promise<ProjectDto[]> {
@@ -134,6 +178,48 @@ export async function createProject(
 ): Promise<ProjectDto> {
   const res = await http.post<ProjectDto>(`/organisations/${orgId}/projects`, body)
   return res.data
+}
+
+/** Edit a project's name (manager-of-org or admin); slug and tool are immutable. */
+export async function updateProject(projectId: string, body: { name: string }): Promise<ProjectDto> {
+  const res = await http.put<ProjectDto>(`/projects/${projectId}`, body)
+  return res.data
+}
+
+/** Soft-delete a project (manager-of-org or admin). */
+export async function deleteProject(projectId: string): Promise<void> {
+  await http.delete(`/projects/${projectId}`)
+}
+
+/** Soft-deleted projects in an organisation awaiting restore (platform admin only). */
+export async function listDeletedProjects(orgId: string): Promise<ProjectDto[]> {
+  const res = await http.get<ProjectDto[]>(`/organisations/${orgId}/projects/deleted`)
+  return res.data
+}
+
+/** Restore a soft-deleted project (platform admin only). */
+export async function restoreProject(projectId: string): Promise<ProjectDto> {
+  const res = await http.post<ProjectDto>(`/projects/${projectId}/restore`)
+  return res.data
+}
+
+/** Set or replace the project's branding image (manager-of-org or admin). */
+export async function uploadProjectImage(projectId: string, file: File): Promise<ProjectDto> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await http.post<ProjectDto>(`/projects/${projectId}/image`, form)
+  return res.data
+}
+
+/** Remove the project's branding image (manager-of-org or admin). */
+export async function removeProjectImage(projectId: string): Promise<void> {
+  await http.delete(`/projects/${projectId}/image`)
+}
+
+/** Fetch the project's image bytes (bearer-authenticated; for an object URL). */
+export async function fetchProjectImage(projectId: string): Promise<Blob> {
+  const res = await http.get(`/projects/${projectId}/image`, { responseType: 'blob' })
+  return res.data as Blob
 }
 
 export async function listTools(): Promise<ToolDto[]> {

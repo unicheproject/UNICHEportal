@@ -72,6 +72,7 @@ const confirm = ref<{
   run: () => Promise<void>
 } | null>(null)
 const confirmBusy = ref(false)
+const confirmError = ref<string | null>(null)
 
 async function loadManagers() {
   if (!canManage.value) return
@@ -199,12 +200,14 @@ async function restore(projectId: string) {
 async function runConfirm() {
   if (!confirm.value) return
   confirmBusy.value = true
-  actionError.value = null
+  confirmError.value = null
   try {
     await confirm.value.run()
     confirm.value = null
   } catch (e) {
-    actionError.value = describeError(e)
+    // Keep the dialog open and show why it failed (e.g. 409 "must keep at least one manager"),
+    // otherwise the message renders behind the modal and the user only sees a console error.
+    confirmError.value = describeError(e)
   } finally {
     confirmBusy.value = false
   }
@@ -425,7 +428,8 @@ onMounted(load)
       :description="confirm?.description"
       :confirm-label="confirm?.confirmLabel"
       :busy="confirmBusy"
-      @update:open="(v) => { if (!v) confirm = null }"
+      :error="confirmError"
+      @update:open="(v) => { if (!v) { confirm = null; confirmError = null } }"
       @confirm="runConfirm"
     />
   </div>

@@ -12,6 +12,7 @@ const props = withDefaults(
     cancelLabel?: string
     variant?: ButtonVariants['variant']
     busy?: boolean
+    error?: string | null
   }>(),
   {
     confirmLabel: 'Delete',
@@ -65,6 +66,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       >
         <h2 class="text-lg font-semibold">{{ title }}</h2>
         <p v-if="description" class="mt-2 text-sm text-muted-foreground">{{ description }}</p>
+        <p v-if="error" role="alert" class="mt-4 text-sm text-destructive">{{ error }}</p>
         <div class="mt-6 flex justify-end gap-2">
           <Button variant="outline" :disabled="busy" @click="cancel">{{ cancelLabel }}</Button>
           <Button :variant="variant" :disabled="busy" @click="confirm">

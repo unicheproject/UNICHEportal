@@ -74,7 +74,7 @@ cp .env.example .env
 docker compose up -d --build      # serves the built SPA on http://uniche-portal.localhost:8082
 ```
 
-Runtime config (`IDP_URL`, `CATALOGUE_URL`, realm, client id, audience) is injected into `/config.js`
+Runtime config (`IDP_URL`, `CATALOGUE_URL`, realm, client id, audience, tool addresses `TOOL_URL_*`) is injected into `/config.js`
 at container start, so the **same image** works across environments without a rebuild.
 `IDP_URL` must equal the issuer the Catalogue validates against.
 

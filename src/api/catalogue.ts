@@ -53,7 +53,6 @@ export interface ToolDto {
   slug: string
   name: string
   category: string
-  baseUrl?: string | null
   runtimeApiUrl?: string | null
   status: string
 }

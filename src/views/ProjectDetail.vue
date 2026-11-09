@@ -32,7 +32,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuthedImage } from '@/lib/useAuthedImage'
 import { formatDate } from '@/lib/format'
 import { isEmail } from '@/lib/email'
-import { monogram, toolColour } from '@/lib/tools'
+import { monogram, toolColour, toolUrl } from '@/lib/tools'
 
 const route = useRoute()
 const router = useRouter()
@@ -41,6 +41,8 @@ const orgId = route.params.orgId as string
 const projectId = route.params.projectId as string
 
 const project = ref<ProjectDto | null>(null)
+/** The owning tool's address in this environment; null hides the "Open" button. */
+const openUrl = computed(() => (project.value ? toolUrl(project.value.tool.slug) : null))
 const invitations = ref<InvitationSummaryDto[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
@@ -311,7 +313,7 @@ onMounted(load)
             </span>
             <div class="min-w-0 flex-1">
               <h2 id="tool-title" class="section-title">Work on this project in {{ project.tool.name }}</h2>
-              <p v-if="project.tool.baseUrl" class="mt-0.5 text-sm text-body">
+              <p v-if="openUrl" class="mt-0.5 text-sm text-body">
                 The content of this project is created and edited in {{ project.tool.name }}.
               </p>
               <p v-else class="mt-0.5 text-sm text-body">
@@ -320,8 +322,8 @@ onMounted(load)
               </p>
             </div>
             <a
-              v-if="project.tool.baseUrl"
-              :href="project.tool.baseUrl"
+              v-if="openUrl"
+              :href="openUrl"
               target="_blank"
               rel="noopener"
               :class="buttonVariants({ variant: 'primary' })"

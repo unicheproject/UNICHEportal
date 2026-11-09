@@ -59,7 +59,8 @@ Local dev URL: **http://uniche-portal.localhost:5173** (use the `*.localhost` ho
 (`docker network create uniche` once per host).
 
 ## Runtime config
-Browser-facing values (`IDP_URL`, `CATALOGUE_URL`, `REALM`, `CLIENT_ID`, `AUDIENCE`) are injected
+Browser-facing values (`IDP_URL`, `CATALOGUE_URL`, `REALM`, `CLIENT_ID`, `AUDIENCE`, and the
+authoring-tool addresses `TOOL_URL_<SLUG>` → `TOOL_URLS`) are injected
 into `/config.js` at container start, so the **same image** works across environments without a
 rebuild. `IDP_URL` must equal the issuer the Catalogue validates against. See `.env.example` and
 `DEPLOYMENT.md`.

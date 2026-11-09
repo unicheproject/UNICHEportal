@@ -1,3 +1,16 @@
+import { config } from '@/config'
+
+/**
+ * Web address of a tool in this environment, from the Portal's runtime config.
+ *
+ * @param slug - Catalogue tool slug
+ * @param urls - slug → URL map; defaults to the runtime config (overridable for tests)
+ * @returns the tool's home URL, or null when the tool isn't configured here (no "Open" button)
+ */
+export function toolUrl(slug: string, urls: Readonly<Record<string, string>> = config.toolUrls): string | null {
+  return Object.hasOwn(urls, slug) ? urls[slug] : null
+}
+
 /**
  * Identity colours for authoring tools, keyed by the Catalogue tool slug. Each tool shows its colour
  * only in its own marks (project tiles and tool chips in the Portal), so users can tell at a glance

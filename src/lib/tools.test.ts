@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { monogram, toolColour } from './tools'
+import { monogram, toolColour, toolUrl } from './tools'
 
 describe('toolColour', () => {
   it('returns the registered colour for a known tool and a neutral fallback otherwise', () => {
@@ -21,5 +21,18 @@ describe('monogram', () => {
   it('handles single words and empty names', () => {
     expect(monogram('Kalapodi')).toBe('K')
     expect(monogram('   ')).toBe('·')
+  })
+})
+
+describe('toolUrl', () => {
+  const urls = { iguide: 'https://iguide.uniche-eccch.eu' }
+
+  it('returns the configured address for a known tool', () => {
+    expect(toolUrl('iguide', urls)).toBe('https://iguide.uniche-eccch.eu')
+  })
+
+  it('returns null for a tool not configured in this environment', () => {
+    expect(toolUrl('museotekbox', urls)).toBeNull()
+    expect(toolUrl('toString', urls)).toBeNull()
   })
 })

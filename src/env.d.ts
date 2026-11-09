@@ -12,6 +12,8 @@ interface UnicheRuntimeConfig {
   CLIENT_ID: string
   AUDIENCE: string
   CATALOGUE_URL: string
+  /** Optional: authoring-tool web addresses keyed by Catalogue tool slug. */
+  TOOL_URLS?: Readonly<Record<string, string>>
 }
 
 interface Window {

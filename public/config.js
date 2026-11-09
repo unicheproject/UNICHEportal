@@ -7,4 +7,9 @@ window.__UNICHE_CONFIG__ = {
   CLIENT_ID: 'portal-web',
   AUDIENCE: 'uniche-platform',
   CATALOGUE_URL: 'http://uniche-catalogue.localhost:8080',
+  // Authoring-tool web addresses by Catalogue slug (dev ports from ~/dev/registry.ts).
+  TOOL_URLS: {
+    iguide: 'http://localhost:12300',
+    museotekbox: 'http://localhost:12400',
+  },
 }

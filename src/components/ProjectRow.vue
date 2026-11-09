@@ -6,11 +6,11 @@ import { Badge } from '@/components/ui/badge'
 import { Thumb } from '@/components/ui/page'
 import { buttonVariants } from '@/components/ui/button'
 import ToolChip from '@/components/ToolChip.vue'
-import { toolColour } from '@/lib/tools'
+import { toolColour, toolUrl } from '@/lib/tools'
 
 /**
  * One project in a list. The owning authoring tool is its identity: the tile is painted in the
- * tool's colour and the tool is named beside the project. When the tool has a web address, the
+ * tool's colour and the tool is named beside the project. When the Portal's runtime config has an address for the tool, the
  * row offers "Open <tool>" at every width. The row itself links to the project page through a
  * stretched link; the tool link sits above it.
  */
@@ -22,6 +22,7 @@ const props = defineProps<{
 
 const to = computed(() => `/orgs/${props.project.orgId}/projects/${props.project.id}`)
 const colour = computed(() => toolColour(props.project.tool.slug))
+const openUrl = computed(() => toolUrl(props.project.tool.slug))
 const roleLabel = computed(() =>
   props.role ? props.role.charAt(0).toUpperCase() + props.role.slice(1).toLowerCase() : null,
 )
@@ -54,8 +55,8 @@ const roleLabel = computed(() =>
       {{ roleLabel }}
     </Badge>
     <a
-      v-if="project.tool.baseUrl"
-      :href="project.tool.baseUrl"
+      v-if="openUrl"
+      :href="openUrl"
       target="_blank"
       rel="noopener"
       :class="buttonVariants({ variant: 'outline', size: 'sm', class: 'relative z-10 w-full sm:w-auto' })"

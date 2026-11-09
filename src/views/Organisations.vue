@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { Building2, Plus } from 'lucide-vue-next'
 import { useAuthzStore } from '@/stores/authz'
 import {
   listOrganisations,
   listDeletedOrganisations,
   restoreOrganisation,
-  fetchOrganisationImage,
   describeError,
   type OrganisationDto,
 } from '@/api/catalogue'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { AuthedImage } from '@/components/ui/image'
+import { Alert } from '@/components/ui/alert'
+import { StatusBadge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { EmptyState, PageHeader } from '@/components/ui/page'
+import OrgRow from '@/components/OrgRow.vue'
+import RowListSkeleton from '@/components/RowListSkeleton.vue'
+import CreateOrganisationDialog from '@/components/CreateOrganisationDialog.vue'
+import { useCreateQuery } from '@/lib/useCreateQuery'
 
 const authzStore = useAuthzStore()
 
@@ -25,6 +29,7 @@ const showDeleted = ref(false)
 const deletedOrgs = ref<OrganisationDto[]>([])
 const deletedError = ref<string | null>(null)
 const restoringId = ref<string | null>(null)
+const creating = useCreateQuery()
 
 async function load() {
   loading.value = true
@@ -74,86 +79,63 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex items-start justify-between">
-      <div>
-        <h1 class="text-2xl font-bold">Organisations</h1>
-        <p class="text-sm text-muted-foreground">Organisations you can manage or reach.</p>
-      </div>
-      <div class="flex gap-2">
-        <Button v-if="isAdmin" variant="outline" @click="toggleDeleted">
+  <div class="space-y-8">
+    <PageHeader title="Organisations" description="Institutions you manage or have projects in.">
+      <template #actions>
+        <Button v-if="isAdmin" variant="ghost" size="sm" :aria-pressed="showDeleted" @click="toggleDeleted">
           {{ showDeleted ? 'Hide deleted' : 'Show deleted' }}
         </Button>
-        <RouterLink v-if="authzStore.can('create')" to="/orgs/new" :class="buttonVariants()">
-          New organisation
-        </RouterLink>
-      </div>
-    </div>
+        <Button v-if="authzStore.can('create')" variant="primary" @click="creating = true">
+          <Plus aria-hidden="true" /> New organisation
+        </Button>
+      </template>
+    </PageHeader>
 
-    <p v-if="loading" class="text-sm text-muted-foreground">Loading…</p>
-    <p v-else-if="error" class="text-sm text-destructive">{{ error }}</p>
+    <RowListSkeleton v-if="loading" />
+    <Alert v-else-if="error" variant="error" title="Organisations could not be loaded">
+      {{ error }}
+      <template #action>
+        <Button variant="ghost" size="sm" @click="load">Try again</Button>
+      </template>
+    </Alert>
 
-    <Card v-else-if="!orgs.length">
-      <CardContent class="py-8 text-center text-sm text-muted-foreground">
-        No organisations visible to you yet.
-        <template v-if="authzStore.can('create')">
-          Create the first one to get started.
-        </template>
-      </CardContent>
-    </Card>
+    <EmptyState
+      v-else-if="!orgs.length"
+      :icon="Building2"
+      title="No organisations yet"
+      :text="
+        authzStore.can('create')
+          ? 'Organisations hold an institution\'s projects and managers. Create the first one to start.'
+          : 'You will see an organisation here once you manage it or are invited to one of its projects.'
+      "
+    />
 
-    <div v-else class="grid gap-4 sm:grid-cols-2">
-      <RouterLink
-        v-for="org in orgs"
-        :key="org.id"
-        :to="`/orgs/${org.id}`"
-        class="block transition-colors"
-      >
-        <Card class="h-full hover:border-primary">
-          <CardHeader>
-            <div class="flex items-center gap-3">
-              <AuthedImage
-                v-if="org.hasImage"
-                :loader="() => fetchOrganisationImage(org.id)"
-                :alt="`${org.name} image`"
-                class="h-10 w-10 shrink-0 rounded-md border"
-              />
-              <CardTitle>{{ org.name }}</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent class="space-y-1 text-sm text-muted-foreground">
-            <div>{{ org.slug }}</div>
-            <div>Status: {{ org.status }}</div>
-          </CardContent>
-        </Card>
-      </RouterLink>
-    </div>
+    <ul v-else class="panel divide-y overflow-hidden">
+      <OrgRow v-for="org in orgs" :key="org.id" :org="org">
+        <StatusBadge :status="org.status" class="hidden sm:inline-flex" />
+      </OrgRow>
+    </ul>
 
-    <!-- Soft-deleted organisations (platform admins only) — restore from here. -->
-    <section v-if="isAdmin && showDeleted" class="space-y-3">
-      <h2 class="text-lg font-semibold">Deleted organisations</h2>
-      <p v-if="deletedError" class="text-sm text-destructive">{{ deletedError }}</p>
-      <Card v-if="!deletedOrgs.length">
-        <CardContent class="py-8 text-center text-sm text-muted-foreground">
-          No deleted organisations.
-        </CardContent>
-      </Card>
-      <Card v-for="org in deletedOrgs" :key="org.id">
-        <CardContent class="flex items-center justify-between py-4 text-sm">
-          <div>
-            <div class="font-medium">{{ org.name }}</div>
-            <div class="text-muted-foreground">{{ org.slug }}</div>
+    <!-- Soft-deleted organisations (platform admins only): restore from here. -->
+    <section v-if="isAdmin && showDeleted" aria-labelledby="deleted-title" class="space-y-3">
+      <h2 id="deleted-title" class="section-title">Deleted organisations</h2>
+      <Alert v-if="deletedError" variant="error">{{ deletedError }}</Alert>
+      <p v-if="!deletedOrgs.length" class="panel px-5 py-4 text-[13px] text-muted-foreground">
+        No deleted organisations.
+      </p>
+      <ul v-else class="panel divide-y overflow-hidden">
+        <li v-for="org in deletedOrgs" :key="org.id" class="flex items-center gap-4 px-4 py-3.5 sm:px-5">
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-bold text-muted-foreground line-through decoration-1">{{ org.name }}</p>
+            <p class="truncate text-xs text-muted-foreground">{{ org.slug }}</p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            :disabled="restoringId === org.id"
-            @click="restore(org.id)"
-          >
+          <Button variant="outline" size="sm" :disabled="restoringId === org.id" @click="restore(org.id)">
             {{ restoringId === org.id ? 'Restoring…' : 'Restore' }}
           </Button>
-        </CardContent>
-      </Card>
+        </li>
+      </ul>
     </section>
+  
+    <CreateOrganisationDialog v-if="authzStore.can('create')" v-model:open="creating" />
   </div>
 </template>

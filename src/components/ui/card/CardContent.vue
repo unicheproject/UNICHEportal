@@ -4,7 +4,7 @@ const props = defineProps<{ class?: string }>()
 </script>
 
 <template>
-  <div :class="cn('p-6 pt-0', props.class)">
+  <div :class="cn('px-[22px] pb-[22px]', props.class)">
     <slot />
   </div>
 </template>

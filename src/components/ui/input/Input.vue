@@ -10,7 +10,11 @@ const model = defineModel<string>()
     v-model="model"
     :class="
       cn(
-        'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-11 w-full rounded-lg border-[1.5px] border-input bg-background px-3.5 text-sm text-foreground transition-[border-color,box-shadow] duration-150',
+        'placeholder:font-light placeholder:text-muted-foreground',
+        'focus:border-primary focus:shadow-focus focus:outline-none focus-visible:outline-none',
+        'aria-[invalid=true]:border-destructive aria-[invalid=true]:shadow-focus-error',
+        'disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground',
         $props.class,
       )
     "

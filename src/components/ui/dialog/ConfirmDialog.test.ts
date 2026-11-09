@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ConfirmDialog from './ConfirmDialog.vue'
 
-// Stub <Teleport> so the dialog body renders inline and is queryable.
-const opts = { global: { stubs: { teleport: true } } }
+// Render reka-ui's portal inline so the dialog body is queryable from the wrapper.
+const opts = { global: { stubs: { AlertDialogPortal: { template: '<div><slot /></div>' } } } }
 
 describe('ConfirmDialog', () => {
   it('renders nothing when closed', () => {

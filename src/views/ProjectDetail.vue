@@ -92,7 +92,7 @@ const tab = ref('overview')
 
 /** The viewer's relation to this project, in plain words. */
 const roleLabel = computed(() => {
-  if (authzStore.context?.platformAdmin) return 'Platform administrator'
+  if (authzStore.context?.platformAdmin) return 'Platform admin'
   if (authzStore.context?.managedOrganisations.includes(orgId)) return 'Manager'
   const m = authzStore.context?.projectMemberships.find((p) => p.projectId === projectId)
   return m ? m.role.charAt(0) + m.role.slice(1).toLowerCase() : null
@@ -195,7 +195,7 @@ function askRemoveImage() {
 function askDeleteProject() {
   confirm.value = {
     title: 'Delete this project?',
-    description: `“${project.value?.name}” will be deleted and hidden. An administrator can restore it later.`,
+    description: `“${project.value?.name}” will be deleted and hidden. A platform admin can restore it later.`,
     confirmLabel: 'Delete project',
     run: async () => {
       await deleteProject(projectId)
@@ -470,7 +470,7 @@ onMounted(load)
           <section class="panel flex flex-wrap items-center gap-4 border-destructive/30 p-5">
             <div class="min-w-0 flex-1">
               <h2 class="section-title">Delete project</h2>
-              <p class="text-xs text-muted-foreground">It will be hidden from the organisation. An administrator can restore it.</p>
+              <p class="text-xs text-muted-foreground">It will be hidden from the organisation. A platform admin can restore it.</p>
             </div>
             <Button variant="destructive-outline" size="sm" @click="askDeleteProject">Delete project</Button>
           </section>

@@ -48,7 +48,7 @@ const initials = computed(() => {
 const roleLine = computed(() => {
     const ctx = authzStore.context;
     if (!ctx) return null;
-    if (ctx.platformAdmin) return "Platform administrator";
+    if (ctx.platformAdmin) return "Platform admin";
     const managed = ctx.managedOrganisations.length;
     if (managed)
         return managed === 1
@@ -57,8 +57,8 @@ const roleLine = computed(() => {
     const projects = ctx.projectMemberships.length;
     if (projects)
         return projects === 1
-            ? "Member of 1 project"
-            : `Member of ${projects} projects`;
+            ? "Curator of 1 project"
+            : `Curator of ${projects} projects`;
     return "No projects yet";
 });
 

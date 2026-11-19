@@ -200,7 +200,7 @@ function askRemoveImage() {
 function askDeleteOrg() {
   confirm.value = {
     title: 'Delete this organisation?',
-    description: `“${org.value?.name}” will be deleted and hidden. An administrator can restore it later.`,
+    description: `“${org.value?.name}” will be deleted and hidden. A platform admin can restore it later.`,
     confirmLabel: 'Delete organisation',
     run: async () => {
       await deleteOrganisation(orgId)
@@ -381,7 +381,7 @@ onMounted(load)
               v-if="!managers.length"
               :icon="Users"
               title="No manager yet"
-              text="Add the person who will run this organisation. Until then only platform administrators can manage it."
+              text="Add the person who will run this organisation. Until then only platform admins can manage it."
             />
             <ul v-else class="panel divide-y overflow-hidden">
               <li v-for="m in managers" :key="m.userId" class="flex items-center gap-4 px-4 py-3.5 sm:px-5">
@@ -455,7 +455,7 @@ onMounted(load)
               <h2 class="section-title">Delete organisation</h2>
               <p class="text-xs text-muted-foreground">
                 <template v-if="projects.length">Delete its {{ projects.length === 1 ? 'project' : `${projects.length} projects` }} first.</template>
-                <template v-else>It will be hidden from everyone. An administrator can restore it.</template>
+                <template v-else>It will be hidden from everyone. A platform admin can restore it.</template>
               </p>
             </div>
             <Button variant="destructive-outline" size="sm" :disabled="projects.length > 0" @click="askDeleteOrg">

@@ -23,9 +23,12 @@ const props = defineProps<{
 const to = computed(() => `/orgs/${props.project.orgId}/projects/${props.project.id}`)
 const colour = computed(() => toolColour(props.project.tool.slug))
 const openUrl = computed(() => toolUrl(props.project.tool.slug))
-const roleLabel = computed(() =>
-  props.role ? props.role.charAt(0).toUpperCase() + props.role.slice(1).toLowerCase() : null,
-)
+/** Badge text in the terms of the user stories; 'ADMIN' is the Dashboard's marker for a platform admin. */
+const roleLabel = computed(() => {
+  if (!props.role) return null
+  if (props.role === 'ADMIN') return 'Platform admin'
+  return props.role.charAt(0).toUpperCase() + props.role.slice(1).toLowerCase()
+})
 </script>
 
 <template>

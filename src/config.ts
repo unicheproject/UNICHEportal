@@ -1,4 +1,8 @@
-/** Runtime configuration, read from the injected window.__UNICHE_CONFIG__ (see public/config.js). */
+/**
+ * Runtime configuration, read from the injected window.__UNICHE_CONFIG__. /config.js is served by
+ * the Vite dev server from .env (src/lib/devServerConfig.ts) and written by the container entrypoint
+ * (docker/docker-entrypoint.sh) in production.
+ */
 export interface UnicheConfig {
   idpUrl: string
   realm: string

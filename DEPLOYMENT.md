@@ -34,6 +34,11 @@ AUDIENCE=uniche-platform
 
 # Catalogue base URL as the BROWSER reaches it (public).
 CATALOGUE_URL=https://api.uniche-staging.example.org
+
+# Authoring-tool web addresses (one per tool slug; empty = no "Open <tool>" button).
+# The Portal owns these, not the Catalogue. Validated in the browser on load: https only.
+TOOL_URL_IGUIDE=https://iguide.uniche-staging.example.org
+TOOL_URL_MUSEOTEKBOX=https://museotekbox.uniche-staging.example.org
 ```
 
 No `docker-compose.override.yml` is needed — every staging value is read from `.env`.

@@ -48,20 +48,23 @@ authoring tool reuses. One of three independent repos: `uniche-idp`, `uniche-cat
 ## Commands
 ```bash
 npm install
-npm run dev        # Vite dev server, HMR, port 5173
+npm run dev        # Vite dev server, HMR, on FRONTEND_PORT from .env (strictPort, 127.0.0.1)
 npm run build      # vue-tsc type-check (--noEmit) then vite build
 npm run test       # Vitest: can() rule + cache TTL/ETag
 npm run test:watch
 ```
-Local dev URL: **http://uniche-portal.localhost:5173** (use the `*.localhost` host, not bare
-`localhost`, so issuer + CORS origins match). Dev users: `admin@uniche.test`/`admin`,
+Local dev URL: **http://uniche-portal.localhost:&lt;FRONTEND_PORT&gt;** (use the `*.localhost` host, not
+bare `localhost`, so issuer + CORS origins match). Never hard-code a port in code: the dev port is
+`FRONTEND_PORT` in `.env` (Vite fails if it is missing), the container port is `PORTAL_PORT`. Dev users: `admin@uniche.test`/`admin`,
 `curator@uniche.test`/`curator`. Requires `uniche-idp` and `uniche-catalogue` running first
 (`docker network create uniche` once per host).
 
 ## Runtime config
-Browser-facing values (`IDP_URL`, `CATALOGUE_URL`, `REALM`, `CLIENT_ID`, `AUDIENCE`) are injected
+Browser-facing values (`IDP_URL`, `CATALOGUE_URL`, `REALM`, `CLIENT_ID`, `AUDIENCE`, and the
+authoring-tool addresses `TOOL_URL_<SLUG>` → `TOOL_URLS`) are injected
 into `/config.js` at container start, so the **same image** works across environments without a
-rebuild. `IDP_URL` must equal the issuer the Catalogue validates against. See `.env.example` and
+rebuild. In dev, the Vite server serves `/config.js` from the same `.env` variables
+(`src/lib/devServerConfig.ts`); there is no committed `public/config.js`. `IDP_URL` must equal the issuer the Catalogue validates against. See `.env.example` and
 `DEPLOYMENT.md`.
 
 ## Tech

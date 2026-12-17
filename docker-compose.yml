@@ -23,6 +23,15 @@ services:
       CLIENT_ID: ${CLIENT_ID:-portal-web}
       AUDIENCE: ${AUDIENCE:-uniche-platform}
       CATALOGUE_URL: ${CATALOGUE_URL:-http://uniche-catalogue.localhost:8080}
+      # Authoring-tool web addresses (see .env.example). Empty = no "Open <tool>" button.
+      TOOL_URL_IGUIDE: ${TOOL_URL_IGUIDE:-}
+      TOOL_URL_MUSEOTEKBOX: ${TOOL_URL_MUSEOTEKBOX:-}
+      TOOL_URL_STORYMAKER: ${TOOL_URL_STORYMAKER:-}
+      TOOL_URL_PLACEMAKER: ${TOOL_URL_PLACEMAKER:-}
+      TOOL_URL_XR360_COMPOSER: ${TOOL_URL_XR360_COMPOSER:-}
+      TOOL_URL_COSPACE: ${TOOL_URL_COSPACE:-}
+      TOOL_URL_PROTOTYPER: ${TOOL_URL_PROTOTYPER:-}
+      TOOL_URL_MEDIA_EDITOR: ${TOOL_URL_MEDIA_EDITOR:-}
     ports:
       - "${PORTAL_PORT:-8082}:80"
     extra_hosts:

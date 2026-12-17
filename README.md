@@ -28,11 +28,17 @@ docker network create uniche                                   # once per host
 # 1) start uniche-idp     (its repo)
 # 2) start uniche-catalogue (its repo)
 # 3) this repo:
+cp .env.example .env               # then adjust URLs, ports and TOOL_URL_* for your machine
 npm install
-npm run dev        # serves on port 5173 (HMR)
+npm run dev        # Vite + HMR on FRONTEND_PORT; serves /config.js from .env
 ```
 
-Open the app at **http://uniche-portal.localhost:5173** and sign in as `admin@uniche.test` / `admin`
+Vite refuses to start without `FRONTEND_PORT`, rather than fall back to a port nobody allowed.
+Each Portal origin must be allowed in Keycloak (client `portal-web`: redirect URIs and web origins;
+realm `uniche`: the CSP `frame-ancestors` header, for the silent-SSO iframe) and in the Catalogue's
+`CORS_ALLOWED_ORIGINS`. See `.env.example`.
+
+Open the app at **http://uniche-portal.localhost:&lt;FRONTEND_PORT&gt;** and sign in as `admin@uniche.test` / `admin`
 (or `curator@uniche.test` / `curator`). The Dashboard shows the profile and the authorization
 context resolved by the Catalogue: admin → `platform admin: yes`; curator → no orgs/memberships
 (authenticated ≠ authorized). The **Organisations** tab lists the orgs you can reach and their
@@ -71,10 +77,12 @@ page.
 
 ```bash
 cp .env.example .env
-docker compose up -d --build      # serves the built SPA on http://uniche-portal.localhost:8082
+docker compose up -d --build      # serves the built SPA on http://uniche-portal.localhost:<PORTAL_PORT>
 ```
 
-Runtime config (`IDP_URL`, `CATALOGUE_URL`, realm, client id, audience) is injected into `/config.js`
+Changes to `src/` reach the container only through `--build`; for day-to-day work use `npm run dev`.
+
+Runtime config (`IDP_URL`, `CATALOGUE_URL`, realm, client id, audience, tool addresses `TOOL_URL_*`) is injected into `/config.js`
 at container start, so the **same image** works across environments without a rebuild.
 `IDP_URL` must equal the issuer the Catalogue validates against.
 

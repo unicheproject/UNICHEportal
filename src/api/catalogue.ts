@@ -53,7 +53,6 @@ export interface ToolDto {
   slug: string
   name: string
   category: string
-  baseUrl?: string | null
   runtimeApiUrl?: string | null
   status: string
 }
@@ -332,4 +331,14 @@ export function describeError(error: unknown): string {
     return error.message
   }
   return error instanceof Error ? error.message : 'Unexpected error'
+}
+
+/**
+ * Whether the Catalogue answered "not found" (404) or "not allowed" (403). Both mean the same
+ * thing to a user following a link: this item isn't available to them.
+ */
+export function isUnavailable(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false
+  const status = error.response?.status
+  return status === 404 || status === 403
 }

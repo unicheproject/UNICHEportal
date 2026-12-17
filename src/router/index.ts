@@ -4,8 +4,6 @@ import Dashboard from '@/views/Dashboard.vue'
 import Login from '@/views/Login.vue'
 import Organisations from '@/views/Organisations.vue'
 import OrganisationDetail from '@/views/OrganisationDetail.vue'
-import CreateOrganisation from '@/views/CreateOrganisation.vue'
-import CreateProject from '@/views/CreateProject.vue'
 import ProjectDetail from '@/views/ProjectDetail.vue'
 import AcceptInvitation from '@/views/AcceptInvitation.vue'
 import Invitations from '@/views/Invitations.vue'
@@ -18,26 +16,32 @@ export function createAppRouter() {
   const router = createRouter({
     history: createWebHistory(),
     routes: [
-      { path: '/login', name: 'login', component: Login, meta: { public: true } },
-      { path: '/', name: 'dashboard', component: Dashboard },
-      { path: '/orgs', name: 'organisations', component: Organisations },
-      { path: '/orgs/new', name: 'organisation-new', component: CreateOrganisation },
-      { path: '/orgs/:orgId', name: 'organisation', component: OrganisationDetail },
+      { path: '/login', name: 'login', component: Login, meta: { public: true, title: 'Sign in' } },
+      { path: '/', name: 'dashboard', component: Dashboard, meta: { title: 'Dashboard' } },
+      { path: '/orgs', name: 'organisations', component: Organisations, meta: { title: 'Organisations' } },
+      // Creating happens in a dialog on the parent page; these links open it there.
+      { path: '/orgs/new', redirect: { path: '/orgs', query: { create: '1' } } },
+      { path: '/orgs/:orgId', name: 'organisation', component: OrganisationDetail, meta: { title: 'Organisation' } },
       {
         path: '/orgs/:orgId/projects/new',
-        name: 'project-new',
-        component: CreateProject,
+        redirect: (to) => ({ path: `/orgs/${String(to.params.orgId)}`, query: { create: '1' } }),
       },
       // Must come after '/projects/new' so 'new' is not captured as a project id.
       {
         path: '/orgs/:orgId/projects/:projectId',
         name: 'project',
         component: ProjectDetail,
+        meta: { title: 'Project' },
       },
-      { path: '/invitations', name: 'invitations', component: Invitations },
+      { path: '/invitations', name: 'invitations', component: Invitations, meta: { title: 'Invitations' } },
       // Authenticated: the guard bounces an anonymous visitor to login, preserving ?token= so they
       // land back here after signing in (the token survives the OIDC redirect/URL cleanup).
-      { path: '/invitations/accept', name: 'accept-invitation', component: AcceptInvitation },
+      {
+        path: '/invitations/accept',
+        name: 'accept-invitation',
+        component: AcceptInvitation,
+        meta: { title: 'Invitation' },
+      },
     ],
   })
 
@@ -53,6 +57,13 @@ export function createAppRouter() {
       return false
     }
     return true
+  })
+
+  // Browser tab names say which UNICHE app this is ("… · Portal · UNICHE"), so the Portal's tabs
+  // can't be confused with an authoring tool's.
+  router.afterEach((to) => {
+    const title = typeof to.meta.title === 'string' ? to.meta.title : null
+    document.title = title ? `${title} · Portal · UNICHE` : 'Portal · UNICHE'
   })
 
   return router

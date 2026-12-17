@@ -8,11 +8,17 @@ import {
   describeError,
   type InvitationSummaryDto,
 } from '@/api/catalogue'
+import { Inbox, Send } from 'lucide-vue-next'
+import { useInvitationsStore } from '@/stores/invitations'
+import { Alert } from '@/components/ui/alert'
+import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { EmptyState, PageHeader } from '@/components/ui/page'
+import RowListSkeleton from '@/components/RowListSkeleton.vue'
 import { formatDate } from '@/lib/format'
 
 const authzStore = useAuthzStore()
+const invitationsStore = useInvitationsStore()
 
 const received = ref<InvitationSummaryDto[]>([])
 const issued = ref<InvitationSummaryDto[]>([])
@@ -42,7 +48,7 @@ async function accept(invite: InvitationSummaryDto) {
     await acceptInvitationById(invite.id)
     // The grant changes the caller's authorization — refresh the cached context platform-wide.
     await authzStore.refresh()
-    await load()
+    await Promise.all([load(), invitationsStore.load()])
   } catch (e) {
     error.value = describeError(e)
   } finally {
@@ -50,50 +56,42 @@ async function accept(invite: InvitationSummaryDto) {
   }
 }
 
-const STATUS_CLASS: Record<string, string> = {
-  PENDING: 'text-primary',
-  ACCEPTED: 'text-muted-foreground',
-  EXPIRED: 'text-destructive',
-  REVOKED: 'text-destructive',
-}
-
 onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-8">
-    <div>
-      <h1 class="text-2xl font-bold">Invitations</h1>
-      <p class="text-sm text-muted-foreground">Invitations sent to you, and ones you've issued.</p>
-    </div>
+  <div class="space-y-10">
+    <PageHeader title="Invitations" description="Invitations to join projects, and the ones you have sent." />
 
-    <p v-if="loading" class="text-sm text-muted-foreground">Loading…</p>
-    <p v-else-if="error" class="text-sm text-destructive">{{ error }}</p>
+    <RowListSkeleton v-if="loading" />
+    <Alert v-else-if="error" variant="error" title="Invitations could not be loaded">
+      {{ error }}
+      <template #action>
+        <Button variant="ghost" size="sm" @click="load">Try again</Button>
+      </template>
+    </Alert>
 
     <template v-else>
-      <section class="space-y-3">
-        <h2 class="text-lg font-semibold">Sent to you</h2>
-
-        <Card v-if="!received.length">
-          <CardContent class="py-8 text-center text-sm text-muted-foreground">
-            You have no invitations.
-          </CardContent>
-        </Card>
-
-        <Card v-for="invite in received" :key="invite.id">
-          <CardHeader class="flex flex-row items-start justify-between gap-4 space-y-0">
-            <div>
-              <CardTitle>{{ invite.projectName }}</CardTitle>
-              <p class="text-sm text-muted-foreground">
-                {{ invite.orgName }} · {{ invite.role.toLowerCase() }}
+      <section aria-labelledby="received-title" class="space-y-3">
+        <h2 id="received-title" class="section-title">Sent to you</h2>
+        <EmptyState
+          v-if="!received.length"
+          :icon="Inbox"
+          title="No invitations for you"
+          text="When an organisation manager invites you to a project, the invitation appears here and on your dashboard."
+        />
+        <ul v-else class="panel divide-y overflow-hidden">
+          <li
+            v-for="invite in received"
+            :key="invite.id"
+            class="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-bold text-foreground">{{ invite.projectName }}</p>
+              <p class="mt-0.5 text-xs text-muted-foreground">
+                {{ invite.orgName }} · As {{ invite.role.toLowerCase() }} · Expires {{ formatDate(invite.expiresAt) }}
               </p>
             </div>
-            <span class="text-xs font-medium" :class="STATUS_CLASS[invite.status]">
-              {{ invite.status.toLowerCase() }}
-            </span>
-          </CardHeader>
-          <CardContent class="flex items-center justify-between text-sm text-muted-foreground">
-            <span>Expires {{ formatDate(invite.expiresAt) }}</span>
             <Button
               v-if="invite.status === 'PENDING'"
               size="sm"
@@ -102,35 +100,30 @@ onMounted(load)
             >
               {{ acceptingId === invite.id ? 'Accepting…' : 'Accept' }}
             </Button>
-          </CardContent>
-        </Card>
+            <StatusBadge v-else :status="invite.status" />
+          </li>
+        </ul>
       </section>
 
-      <section class="space-y-3">
-        <h2 class="text-lg font-semibold">Issued by you</h2>
-
-        <Card v-if="!issued.length">
-          <CardContent class="py-8 text-center text-sm text-muted-foreground">
-            You haven't issued any invitations.
-          </CardContent>
-        </Card>
-
-        <Card v-for="invite in issued" :key="invite.id">
-          <CardHeader class="flex flex-row items-start justify-between gap-4 space-y-0">
-            <div>
-              <CardTitle class="text-base">{{ invite.email }}</CardTitle>
-              <p class="text-sm text-muted-foreground">
-                {{ invite.projectName }} · {{ invite.orgName }} · {{ invite.role.toLowerCase() }}
+      <section aria-labelledby="issued-title" class="space-y-3">
+        <h2 id="issued-title" class="section-title">Sent by you</h2>
+        <EmptyState
+          v-if="!issued.length"
+          :icon="Send"
+          title="You haven't invited anyone"
+          text="Managers invite curators from a project's Invitations tab."
+        />
+        <ul v-else class="panel divide-y overflow-hidden">
+          <li v-for="invite in issued" :key="invite.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-bold text-foreground">{{ invite.email }}</p>
+              <p class="mt-0.5 text-xs text-muted-foreground">
+                {{ invite.projectName }} · {{ invite.orgName }} · Expires {{ formatDate(invite.expiresAt) }}
               </p>
             </div>
-            <span class="text-xs font-medium" :class="STATUS_CLASS[invite.status]">
-              {{ invite.status.toLowerCase() }}
-            </span>
-          </CardHeader>
-          <CardContent class="text-sm text-muted-foreground">
-            Expires {{ formatDate(invite.expiresAt) }}
-          </CardContent>
-        </Card>
+            <StatusBadge :status="invite.status" />
+          </li>
+        </ul>
       </section>
     </template>
   </div>

@@ -11,12 +11,16 @@ import {
   type InvitationLookupDto,
   type AcceptInvitationResultDto,
 } from '@/api/catalogue'
+import { CircleCheck, MailX } from 'lucide-vue-next'
+import { useInvitationsStore } from '@/stores/invitations'
+import { Alert } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/page'
 
 const route = useRoute()
 const authStore = useAuthStore()
 const authzStore = useAuthzStore()
+const invitationsStore = useInvitationsStore()
 const { profile } = storeToRefs(authStore)
 
 const token = computed(() => {
@@ -63,6 +67,7 @@ async function accept() {
     accepted.value = await acceptInvitation(token.value)
     // The grant changes this user's authorization, so refresh the cached context platform-wide.
     await authzStore.refresh()
+    invitationsStore.load()
   } catch (e) {
     error.value = describeError(e)
   } finally {
@@ -72,72 +77,98 @@ async function accept() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-lg space-y-6">
-    <h1 class="text-2xl font-bold">Project invitation</h1>
-
-    <p v-if="loading" class="text-sm text-muted-foreground">Loading invitation…</p>
+  <div class="mx-auto max-w-[448px] pt-4 md:pt-10">
+    <div v-if="loading" class="space-y-4" aria-busy="true">
+      <Skeleton class="h-4 w-32" />
+      <Skeleton class="h-8 w-3/4" />
+      <Skeleton class="h-28 w-full" />
+    </div>
 
     <!-- Accepted: confirmation. -->
-    <Card v-else-if="accepted">
-      <CardHeader><CardTitle>You're in 🎉</CardTitle></CardHeader>
-      <CardContent class="space-y-4 text-sm">
-        <p>
-          You are now a <span class="font-medium">{{ accepted.role.toLowerCase() }}</span> on
-          <span class="font-medium">{{ accepted.projectName }}</span>.
+    <div v-else-if="accepted" class="space-y-6">
+      <span class="flex h-12 w-12 items-center justify-center bg-success/10 text-success" aria-hidden="true">
+        <CircleCheck class="h-6 w-6" />
+      </span>
+      <div>
+        <h1 class="text-[28px] font-bold leading-tight tracking-[-0.01em]">You've joined {{ accepted.projectName }}</h1>
+        <p class="mt-2 text-sm text-body">
+          You are now a {{ accepted.role.toLowerCase() }} on this project. It's listed on your dashboard from now on.
         </p>
-        <div class="flex gap-2">
-          <RouterLink :to="`/orgs/${accepted.orgId}`" :class="buttonVariants()">
-            Go to organisation
-          </RouterLink>
-          <RouterLink to="/" :class="buttonVariants({ variant: 'outline' })">Dashboard</RouterLink>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <RouterLink
+          :to="`/orgs/${accepted.orgId}/projects/${accepted.projectId}`"
+          :class="buttonVariants({ variant: 'primary' })"
+        >
+          Open project
+        </RouterLink>
+        <RouterLink to="/" :class="buttonVariants({ variant: 'ghost' })">Go to dashboard</RouterLink>
+      </div>
+    </div>
 
     <!-- Lookup failed (bad/unknown token, etc.). -->
-    <Card v-else-if="error && !invite">
-      <CardContent class="space-y-2 py-8 text-center">
-        <p class="text-sm text-destructive">{{ error }}</p>
-        <RouterLink to="/" class="text-sm text-muted-foreground hover:underline">
-          Back to dashboard
-        </RouterLink>
-      </CardContent>
-    </Card>
+    <div v-else-if="error && !invite" class="space-y-6">
+      <span class="flex h-12 w-12 items-center justify-center bg-muted text-muted-foreground" aria-hidden="true">
+        <MailX class="h-6 w-6" />
+      </span>
+      <div>
+        <h1 class="text-[28px] font-bold leading-tight tracking-[-0.01em]">This invitation link doesn't work</h1>
+        <p class="mt-2 text-sm text-body">
+          The link may be incomplete, or the invitation was replaced by a newer one. Ask the person who
+          invited you to send a new link.
+        </p>
+        <p class="mt-2 text-xs text-muted-foreground">{{ error }}</p>
+      </div>
+      <RouterLink to="/" :class="buttonVariants({ variant: 'outline' })">Go to dashboard</RouterLink>
+    </div>
 
     <!-- Preview + accept. -->
-    <Card v-else-if="invite">
-      <CardHeader><CardTitle>{{ invite.projectName }}</CardTitle></CardHeader>
-      <CardContent class="space-y-4 text-sm">
-        <div class="space-y-1 text-muted-foreground">
-          <div>Organisation: <span class="text-foreground">{{ invite.orgName }}</span></div>
-          <div>Role: <span class="text-foreground">{{ invite.role.toLowerCase() }}</span></div>
-          <div>Invited address: <span class="text-foreground">{{ invite.email }}</span></div>
+    <div v-else-if="invite" class="space-y-6">
+      <div>
+        <p class="text-sm text-muted-foreground">You're invited to join</p>
+        <h1 class="mt-1 text-[28px] font-bold leading-tight tracking-[-0.01em]">{{ invite.projectName }}</h1>
+      </div>
+
+      <dl class="panel divide-y text-sm">
+        <div class="flex justify-between gap-4 px-5 py-3">
+          <dt class="text-muted-foreground">Organisation</dt>
+          <dd class="text-right font-semibold text-foreground">{{ invite.orgName }}</dd>
         </div>
+        <div class="flex justify-between gap-4 px-5 py-3">
+          <dt class="text-muted-foreground">Your role</dt>
+          <dd class="text-right font-semibold text-foreground">{{ invite.role.charAt(0) + invite.role.slice(1).toLowerCase() }}</dd>
+        </div>
+        <div class="flex justify-between gap-4 px-5 py-3">
+          <dt class="text-muted-foreground">Sent to</dt>
+          <dd class="min-w-0 truncate text-right font-semibold text-foreground">{{ invite.email }}</dd>
+        </div>
+      </dl>
 
-        <p v-if="invite.status === 'ACCEPTED'" class="text-muted-foreground">
-          This invitation has already been accepted.
-        </p>
-        <p v-else-if="invite.status === 'EXPIRED'" class="text-destructive">
-          This invitation has expired.
-        </p>
-        <p v-else-if="invite.status === 'REVOKED'" class="text-destructive">
-          This invitation has been revoked.
-        </p>
+      <Alert v-if="invite.status === 'ACCEPTED'" variant="info" title="Already accepted">
+        This invitation has been used. The project is on your dashboard if it was accepted with your account.
+      </Alert>
+      <Alert v-else-if="invite.status === 'EXPIRED'" variant="warning" title="This invitation has expired">
+        Ask the person who invited you to send a new one.
+      </Alert>
+      <Alert v-else-if="invite.status === 'REVOKED'" variant="error" title="This invitation was withdrawn">
+        Contact the organisation's manager if you think this is a mistake.
+      </Alert>
 
-        <template v-else>
-          <p v-if="emailMismatch" class="text-destructive">
-            You are signed in as <span class="font-medium">{{ profile?.email }}</span>, but this
-            invitation was sent to <span class="font-medium">{{ invite.email }}</span>. Sign in with
-            the invited account to accept.
-          </p>
+      <template v-else>
+        <Alert v-if="emailMismatch" variant="warning" title="Wrong account">
+          You're signed in as <strong>{{ profile?.email }}</strong>, but this invitation was sent to
+          <strong>{{ invite.email }}</strong>. Sign out and sign in with the invited address to accept.
+        </Alert>
 
-          <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
+        <Alert v-if="error" variant="error">{{ error }}</Alert>
 
-          <Button :disabled="accepting || emailMismatch" @click="accept">
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <Button v-if="!emailMismatch" variant="primary" size="lg" :disabled="accepting" @click="accept">
             {{ accepting ? 'Accepting…' : 'Accept invitation' }}
           </Button>
-        </template>
-      </CardContent>
-    </Card>
+          <Button v-else variant="outline" @click="authStore.logout()">Sign out</Button>
+        </div>
+      </template>
+    </div>
   </div>
 </template>

@@ -11,3 +11,8 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, '') // trim leading/trailing dashes
     .slice(0, 63)
 }
+
+/** Whether `slug` satisfies the Catalogue's slug rule `[a-z0-9][a-z0-9-]{1,62}`. */
+export function isValidSlug(slug: string): boolean {
+  return /^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)
+}

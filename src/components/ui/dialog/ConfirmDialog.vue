@@ -1,8 +1,21 @@
 <script setup lang="ts">
-import { watch, onUnmounted } from 'vue'
+import {
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogOverlay,
+  AlertDialogPortal,
+  AlertDialogRoot,
+  AlertDialogTitle,
+} from 'reka-ui'
+import { CircleAlert } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import type { ButtonVariants } from '@/components/ui/button'
 
+/**
+ * Confirmation step for destructive actions (styleguide §11, 400px confirmation width).
+ * Built on reka-ui's AlertDialog: focus is trapped, Escape cancels, and an outside click does NOT
+ * dismiss (destructive dialogs only close through an explicit choice).
+ */
 const props = withDefaults(
   defineProps<{
     open: boolean
@@ -38,42 +51,41 @@ function confirm() {
   emit('confirm')
 }
 
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') cancel()
+// reka-ui requests a close on Escape; route it through the same busy-aware cancel.
+function onOpenChange(value: boolean) {
+  if (!value) cancel()
 }
-
-watch(
-  () => props.open,
-  (open) => {
-    if (open) window.addEventListener('keydown', onKey)
-    else window.removeEventListener('keydown', onKey)
-  },
-)
-
-onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <!-- Backdrop: a click cancels (unless a confirm is in flight). -->
-      <div class="fixed inset-0 bg-black/50" @click="cancel" />
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        :aria-label="title"
-        class="relative z-10 w-full max-w-md rounded-lg border bg-background p-6 shadow-lg"
+  <AlertDialogRoot :open="open" @update:open="onOpenChange">
+    <AlertDialogPortal>
+      <AlertDialogOverlay class="fixed inset-0 z-50 bg-[rgba(3,7,18,0.45)]" />
+      <AlertDialogContent
+        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 bg-background p-6 shadow-lg ring-1 ring-black/5 focus:outline-none"
       >
-        <h2 class="text-lg font-semibold">{{ title }}</h2>
-        <p v-if="description" class="mt-2 text-sm text-muted-foreground">{{ description }}</p>
-        <p v-if="error" role="alert" class="mt-4 text-sm text-destructive">{{ error }}</p>
-        <div class="mt-6 flex justify-end gap-2">
-          <Button variant="outline" :disabled="busy" @click="cancel">{{ cancelLabel }}</Button>
-          <Button :variant="variant" :disabled="busy" @click="confirm">
+        <div class="flex items-start gap-3">
+          <span
+            class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center bg-destructive/10 text-destructive"
+            aria-hidden="true"
+          >
+            <CircleAlert class="h-4 w-4" />
+          </span>
+          <div class="min-w-0">
+            <AlertDialogTitle class="text-base font-bold text-foreground">{{ title }}</AlertDialogTitle>
+            <AlertDialogDescription v-if="description" class="mt-1 text-sm text-body">
+              {{ description }}
+            </AlertDialogDescription>
+          </div>
+        </div>
+        <p v-if="error" role="alert" class="mt-4 text-xs font-semibold text-destructive">{{ error }}</p>
+        <div class="mt-6 flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" size="sm" :disabled="busy" @click="cancel">{{ cancelLabel }}</Button>
+          <Button :variant="variant" size="sm" :disabled="busy" @click="confirm">
             {{ busy ? 'Working…' : confirmLabel }}
           </Button>
         </div>
-      </div>
-    </div>
-  </Teleport>
+      </AlertDialogContent>
+    </AlertDialogPortal>
+  </AlertDialogRoot>
 </template>

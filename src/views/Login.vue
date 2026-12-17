@@ -3,7 +3,6 @@ import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -17,17 +16,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-md">
-    <Card>
-      <CardHeader>
-        <CardTitle>Sign in</CardTitle>
-      </CardHeader>
-      <CardContent class="space-y-4">
-        <p class="text-sm text-muted-foreground">
-          Authenticate with the UNICHE IdP to access the platform.
-        </p>
-        <Button class="w-full" @click="authStore.login('/')">Continue to UNICHE IdP</Button>
-      </CardContent>
-    </Card>
+  <div class="mx-auto max-w-[400px] pt-6 md:pt-16">
+    <h1 class="text-[28px] font-bold leading-tight tracking-[-0.01em]">Sign in to UNICHE</h1>
+    <p class="mt-2 text-sm text-body">
+      Use your UNICHE account to reach your organisations, projects and authoring tools.
+    </p>
+    <Button variant="primary" size="lg" class="mt-8 w-full" @click="authStore.login('/')">Continue to sign in</Button>
+    <p class="mt-10 text-xs text-muted-foreground">
+      Unified No-Code platform for Interactive Cultural Heritage Experiences
+    </p>
   </div>
 </template>

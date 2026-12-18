@@ -1,23 +1,44 @@
 import type { Action, AuthorizationContext, ResourceRef } from './types'
 
 /**
- * Evaluate the platform authorization rule against a loaded context. Mirrors the Catalogue's
- * §3.1 rule exactly so tools and the Portal agree without duplicating server logic:
+ * Evaluate the platform authorization rule against a loaded context, for UI gating only (the
+ * Catalogue enforces every action). Mirrors the Catalogue's AuthorizationService:
  *
- *   allow if platformAdmin
- *        OR orgId ∈ managedOrganisations
- *        OR projectId ∈ projectMemberships
+ *   admin                     everything
+ *   manager of O              everything on O and its projects
+ *   member of O               create projects in O; view, edit and invite curators to the projects
+ *                             they created (while still a member); never delete
+ *   curator of P              view and edit P (any organisation)
  *
- * The `action` is accepted for forward-compatibility; the current model is role-uniform.
+ * Prefer the `permissions` object the Catalogue returns with each project/organisation when it is
+ * at hand; use `can()` where only the context is loaded. See `Action` for the action names.
  */
 export function can(
   ctx: AuthorizationContext | null | undefined,
-  _action: Action,
+  action: Action,
   ref: ResourceRef = {},
 ): boolean {
   if (!ctx) return false
   if (ctx.platformAdmin) return true
-  if (ref.orgId && ctx.managedOrganisations.includes(ref.orgId)) return true
-  if (ref.projectId && ctx.projectMemberships.some((m) => m.projectId === ref.projectId)) return true
-  return false
+
+  const manager = !!ref.orgId && ctx.managedOrganisations.includes(ref.orgId)
+  const member = !!ref.orgId && (ctx.memberOrganisations ?? []).includes(ref.orgId)
+  const curator = !!ref.projectId && ctx.projectMemberships.some((m) => m.projectId === ref.projectId)
+  const creator = !!ref.projectId && (ctx.createdProjects ?? []).some((p) => p.projectId === ref.projectId)
+
+  switch (action) {
+    case 'createProject':
+      return manager || member
+    case 'manageMembers':
+    case 'deleteProject':
+      return manager
+    case 'viewProject':
+    case 'editProject':
+      return manager || curator || creator
+    case 'inviteCurators':
+      return manager || creator
+    default:
+      // Original role-uniform rule, kept for callers that predate the role model.
+      return manager || curator
+  }
 }

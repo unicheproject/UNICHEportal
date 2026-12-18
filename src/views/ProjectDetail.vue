@@ -7,6 +7,7 @@ import {
   getOrganisation,
   listProjectInvitations,
   issueInvitation,
+  revokeInvitation,
   updateProject,
   deleteProject,
   uploadProjectImage,
@@ -47,10 +48,17 @@ const invitations = ref<InvitationSummaryDto[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 
-// Managers of the org (or admins) may invite, manage the image, and delete the project.
-const canManage = computed(() => authzStore.can('delete', { orgId }))
+// What the viewer may do. The Catalogue sends `permissions` with the project; `can()` is the fallback
+// for an older Catalogue. Either way it is only a UI hint: the Catalogue enforces every action.
+//   edit    name and image (and content in the tool): managers, curators, the creator, admins
+//   delete  managers of the organisation and admins — never just the creator
+//   invite  managers, the project's creator, admins
+const projectRef = { projectId, orgId }
+const canEdit = computed(() => project.value?.permissions?.edit ?? authzStore.can('editProject', projectRef))
+const canDelete = computed(() => project.value?.permissions?.delete ?? authzStore.can('deleteProject', projectRef))
+const canInvite = computed(() => project.value?.permissions?.inviteCurators ?? authzStore.can('inviteCurators', projectRef))
 
-// Editing the name uses the same authority as creating a project; the slug/tool are immutable.
+// The slug/tool are immutable; only the name is edited here.
 const editName = ref('')
 const savingDetails = ref(false)
 
@@ -92,15 +100,30 @@ const tab = ref('overview')
 
 /** The viewer's relation to this project, in plain words. */
 const roleLabel = computed(() => {
-  if (authzStore.context?.platformAdmin) return 'Platform admin'
-  if (authzStore.context?.managedOrganisations.includes(orgId)) return 'Manager'
-  const m = authzStore.context?.projectMemberships.find((p) => p.projectId === projectId)
-  return m ? m.role.charAt(0) + m.role.slice(1).toLowerCase() : null
+  const ctx = authzStore.context
+  if (ctx?.platformAdmin) return 'Platform admin'
+  if (ctx?.managedOrganisations.includes(orgId)) return 'Manager'
+  const roles: string[] = []
+  if (ctx?.createdProjects?.some((p) => p.projectId === projectId)) roles.push('Creator')
+  if (ctx?.projectMemberships.some((p) => p.projectId === projectId)) roles.push('Curator')
+  return roles.length ? roles.join(' and ') : null
 })
 
 async function loadInvitations() {
-  if (!canManage.value) return
+  if (!canInvite.value) return
   invitations.value = await listProjectInvitations(projectId)
+}
+
+function askRevoke(inv: InvitationSummaryDto) {
+  confirm.value = {
+    title: 'Cancel this invitation?',
+    description: `The link sent to ${inv.email} will stop working.`,
+    confirmLabel: 'Cancel invitation',
+    run: async () => {
+      await revokeInvitation(inv.id)
+      await loadInvitations()
+    },
+  }
 }
 
 async function load() {
@@ -290,15 +313,15 @@ onMounted(load)
       <Alert v-if="actionError" variant="error">{{ actionError }}</Alert>
 
       <Tabs v-model="tab" class="space-y-6">
-        <TabsList v-if="canManage">
+        <TabsList v-if="canInvite || canEdit">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="invitations">
+          <TabsTrigger v-if="canInvite" value="invitations">
             Invitations
             <Badge v-if="invitations.some((i) => i.status === 'PENDING')" variant="purple" class="px-1.5 py-0.5 tracking-normal">
               {{ invitations.filter((i) => i.status === 'PENDING').length }}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger v-if="canEdit" value="settings">Settings</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" class="space-y-6">
@@ -349,15 +372,15 @@ onMounted(load)
               <dt class="text-xs text-muted-foreground">Status</dt>
               <dd class="mt-1"><StatusBadge :status="project.status" /></dd>
             </div>
-            <div v-if="canManage">
+            <div v-if="canEdit">
               <dt class="text-xs text-muted-foreground">Slug (used in links)</dt>
               <dd class="mt-1 text-sm font-semibold text-foreground">{{ project.slug }}</dd>
             </div>
           </dl>
         </TabsContent>
 
-        <!-- Invite form + this project's invitations (managers/admins only). -->
-        <TabsContent v-if="canManage" value="invitations" class="space-y-6">
+        <!-- Invite form + this project's invitations (managers, the project's creator, admins). -->
+        <TabsContent v-if="canInvite" value="invitations" class="space-y-6">
           <form class="panel space-y-3 p-5" novalidate @submit.prevent="invite">
             <h2 class="section-title">Invite a curator</h2>
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-2">
@@ -422,12 +445,13 @@ onMounted(load)
                   </p>
                 </div>
                 <StatusBadge :status="inv.status" />
+                <Button v-if="inv.status === 'PENDING'" variant="ghost" size="sm" @click="askRevoke(inv)">Cancel</Button>
               </li>
             </ul>
           </section>
         </TabsContent>
 
-        <TabsContent v-if="canManage" value="settings" class="space-y-6">
+        <TabsContent v-if="canEdit" value="settings" class="space-y-6">
           <form class="panel space-y-5 p-5" @submit.prevent="saveDetails">
             <h2 class="section-title">Details</h2>
             <Field id="edit-project-name" label="Name">
@@ -467,7 +491,7 @@ onMounted(load)
             </div>
           </section>
 
-          <section class="panel flex flex-wrap items-center gap-4 border-destructive/30 p-5">
+          <section v-if="canDelete" class="panel flex flex-wrap items-center gap-4 border-destructive/30 p-5">
             <div class="min-w-0 flex-1">
               <h2 class="section-title">Delete project</h2>
               <p class="text-xs text-muted-foreground">It will be hidden from the organisation. A platform admin can restore it.</p>

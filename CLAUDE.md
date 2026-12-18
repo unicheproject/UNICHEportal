@@ -15,9 +15,18 @@ authoring tool reuses. One of three independent repos: `uniche-idp`, `uniche-cat
   the platform rule for UX gating only; every action is re-enforced server-side. Never treat a
   client `can()` result as the authority.
 - **Organisation delete/edit are platform-admin-only** — gate on `authzStore.context?.platformAdmin`,
-  NOT `can('delete', { orgId })` (which is also true for a manager-of-org). Project delete/edit and
-  image management use `can(..., { orgId })` (manager-of-org or admin). A project's slug/tool are
-  immutable — the edit form shows the slug read-only.
+  NOT on a manager permission.
+- **Roles** (from the Catalogue): Organisation Manager, Organisation Member, Project Curator, plus
+  platform admin. Gate project and organisation UI on the `permissions` object the Catalogue returns
+  with each project (`edit`, `delete`, `inviteCurators`) and organisation (`createProject`,
+  `manageMembers`), falling back to `can(ctx, action, ref)` with the named actions in
+  `platform/authz/types.ts` (`editProject`, `deleteProject`, `inviteCurators`, `createProject`,
+  `manageMembers`). A member can create projects and edit/invite on the ones they created but never
+  delete; a curator edits their project; only managers/admins manage people. A project's slug/tool
+  are immutable — the edit form shows the slug read-only.
+- **The organisation member directory is managers/admins only.** Whether members may see it is an
+  open product decision — do not show it to members as a side effect.
+- **Never treat `memberOrganisations` as management**: `managedOrganisations` alone means "manager".
 - **Bearer audience is `uniche-platform`** — tokens are sent to the Catalogue with this audience.
 - **Keep `src/platform/` free of Vue-specific imports.** It's reused by other tools; no `vue`,
   no Pinia, no router inside the adapter.
@@ -28,7 +37,7 @@ authoring tool reuses. One of three independent repos: `uniche-idp`, `uniche-cat
 ## Layout
 - `src/platform/auth/` — wraps `keycloak-js`: PKCE login/logout, in-memory token store, silent
   refresh, token accessor for the axios bearer interceptor.
-- `src/platform/authz/` — `can(ctx, action, ref)` (pure platform rule, unit-tested) and
+- `src/platform/authz/` — `can(ctx, action, ref)` (action-aware platform rule, unit-tested) and
   `AuthorizationCache` (short-TTL + ETag revalidation over `GET /me/authorization`).
 - `src/api/catalogue.ts` — axios client + bearer interceptor; all Catalogue calls go through here.
 - `src/stores/` — Pinia: `auth.ts` (session) and `authz.ts` (authorization context).

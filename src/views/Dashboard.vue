@@ -58,12 +58,15 @@ const creatingProject = ref(false)
 const firstName = computed(() => profile.value?.name?.split(' ')[0] ?? null)
 const isAdmin = computed(() => !!context.value?.platformAdmin)
 const isManager = computed(() => (context.value?.managedOrganisations.length ?? 0) > 0)
+const isMember = computed(() => (context.value?.memberOrganisations?.length ?? 0) > 0)
+/** Organisations where the user may create projects: the ones they manage or are a member of. */
+const creatableOrgIds = computed(() => [
+  ...new Set([...(context.value?.managedOrganisations ?? []), ...(context.value?.memberOrganisations ?? [])]),
+])
 const orgNames = computed(() => Object.fromEntries(orgs.value.map((o) => [o.id, o.name])))
 
-/** The one org a single-org manager creates projects in; drives the header CTA. */
-const soleManagedOrgId = computed(() =>
-  context.value?.managedOrganisations.length === 1 ? context.value.managedOrganisations[0] : null,
-)
+/** The one org a single-org manager or member creates projects in; drives the header CTA. */
+const soleManagedOrgId = computed(() => (creatableOrgIds.value.length === 1 ? creatableOrgIds.value[0] : null))
 
 const summary = computed(() => {
   if (loading.value) return 'Loading your projects…'
@@ -87,12 +90,16 @@ async function load() {
       return
     }
 
-    // Organisations shown: all of them for an admin, otherwise the ones the user manages.
+    // Organisations shown: all of them for an admin, otherwise the ones the user manages or is a
+    // member of. A member's project list from the Catalogue holds only the projects they created
+    // or curate there, never the whole organisation.
     const orgList = ctx.platformAdmin
       ? await listOrganisations()
-      : await Promise.all(ctx.managedOrganisations.map((id) => getOrganisation(id)))
+      : await Promise.all(creatableOrgIds.value.map((id) => getOrganisation(id)))
 
     const managedIds = new Set(ctx.managedOrganisations)
+    const createdIds = new Set((ctx.createdProjects ?? []).map((p) => p.projectId))
+    const curatedIds = new Set(ctx.projectMemberships.map((m) => m.projectId))
     const perOrg = await Promise.all(
       orgList.map(async (o) => ({ org: o, list: await listProjects(o.id) })),
     )
@@ -101,9 +108,12 @@ async function load() {
     const byId = new Map<string, ProjectEntry>()
     // Managers reach every project of their orgs; a platform admin reaches every project.
     for (const { org, list } of perOrg) {
-      const role = managedIds.has(org.id) ? 'MANAGER' : ctx.platformAdmin ? 'ADMIN' : null
-      if (!role) continue
-      for (const project of list) byId.set(project.id, { project, role })
+      const orgRole = managedIds.has(org.id) ? 'MANAGER' : ctx.platformAdmin ? 'ADMIN' : null
+      for (const project of list) {
+        const role =
+          orgRole ?? (createdIds.has(project.id) ? 'CREATOR' : curatedIds.has(project.id) ? 'CURATOR' : null)
+        if (role) byId.set(project.id, { project, role })
+      }
     }
     const memberProjects = await Promise.all(
       ctx.projectMemberships
@@ -126,10 +136,8 @@ async function load() {
   }
 }
 
-/** The organisations section lists only orgs the user runs, not orgs they merely have a project in. */
-const runOrgs = computed(() =>
-  orgs.value.filter((o) => isAdmin.value || context.value?.managedOrganisations.includes(o.id)),
-)
+/** The organisations section lists the orgs the user manages or belongs to, not orgs they merely curate in. */
+const runOrgs = computed(() => orgs.value.filter((o) => isAdmin.value || creatableOrgIds.value.includes(o.id)))
 
 async function accept(invite: InvitationSummaryDto) {
   acceptingId.value = invite.id
@@ -137,7 +145,7 @@ async function accept(invite: InvitationSummaryDto) {
   joined.value = null
   try {
     await acceptInvitationById(invite.id)
-    joined.value = invite.projectName
+    joined.value = invite.projectName ?? invite.orgName
     // The grant changes the caller's authorization: refresh it, then rebuild the lists.
     await authzStore.refresh()
     await Promise.all([invitationsStore.load(), load()])
@@ -180,7 +188,7 @@ onMounted(() => {
     </Alert>
 
     <Alert v-if="joined" variant="success" :title="`You've joined ${joined}`">
-      It's now in your projects below.
+      It's now on your dashboard.
     </Alert>
 
     <!-- Invitations waiting for an answer come first: accepting one is how a curator gets access. -->
@@ -196,11 +204,11 @@ onMounted(() => {
           <div class="min-w-0 flex-1">
             <p class="text-sm text-body">
               You're invited to join
-              <strong class="font-bold text-foreground">{{ invite.projectName }}</strong>
+              <strong class="font-bold text-foreground">{{ invite.projectName ?? invite.orgName }}</strong>
               as a {{ invite.role.toLowerCase() }}.
             </p>
             <p class="mt-0.5 text-xs text-muted-foreground">
-              {{ invite.orgName }} · Expires {{ formatDate(invite.expiresAt) }}
+              <template v-if="invite.projectName">{{ invite.orgName }} · </template>Expires {{ formatDate(invite.expiresAt) }}
             </p>
           </div>
           <Button size="sm" :disabled="acceptingId === invite.id" @click="accept(invite)">
@@ -223,10 +231,10 @@ onMounted(() => {
         />
       </ul>
       <EmptyState
-        v-else-if="!error && (isAdmin || isManager)"
+        v-else-if="!error && (isAdmin || isManager || isMember)"
         :icon="FolderOpen"
         title="No projects yet"
-        text="Each project is built with one authoring tool, such as iGuide or MuseotekBox. Create one in an organisation you manage."
+        text="Each project is built with one authoring tool, such as iGuide or MuseotekBox. Create one in one of your organisations."
       >
         <template #action>
           <Button v-if="soleManagedOrgId" variant="outline" size="sm" @click="creatingProject = true">
@@ -245,10 +253,10 @@ onMounted(() => {
       />
     </section>
 
-    <section v-if="!loading && (isAdmin || isManager)" aria-labelledby="orgs-title" class="space-y-3">
+    <section v-if="!loading && (isAdmin || isManager || isMember)" aria-labelledby="orgs-title" class="space-y-3">
       <div class="flex items-baseline justify-between gap-4">
         <h2 id="orgs-title" class="section-title">
-          {{ isAdmin ? 'All organisations' : 'Organisations you manage' }}
+          {{ isAdmin ? 'All organisations' : isMember ? 'Your organisations' : 'Organisations you manage' }}
         </h2>
         <RouterLink to="/orgs" class="text-link text-xs">View all</RouterLink>
       </div>

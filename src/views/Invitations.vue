@@ -61,7 +61,7 @@ onMounted(load)
 
 <template>
   <div class="space-y-10">
-    <PageHeader title="Invitations" description="Invitations to join projects, and the ones you have sent." />
+    <PageHeader title="Invitations" description="Invitations to join projects and organisations, and the ones you have sent." />
 
     <RowListSkeleton v-if="loading" />
     <Alert v-else-if="error" variant="error" title="Invitations could not be loaded">
@@ -78,7 +78,7 @@ onMounted(load)
           v-if="!received.length"
           :icon="Inbox"
           title="No invitations for you"
-          text="When an organisation manager invites you to a project, the invitation appears here and on your dashboard."
+          text="When someone invites you to a project or an organisation, the invitation appears here and on your dashboard."
         />
         <ul v-else class="panel divide-y overflow-hidden">
           <li
@@ -87,9 +87,9 @@ onMounted(load)
             class="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-5"
           >
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-bold text-foreground">{{ invite.projectName }}</p>
+              <p class="truncate text-sm font-bold text-foreground">{{ invite.projectName ?? invite.orgName }}</p>
               <p class="mt-0.5 text-xs text-muted-foreground">
-                {{ invite.orgName }} · As {{ invite.role.toLowerCase() }} · Expires {{ formatDate(invite.expiresAt) }}
+                <template v-if="invite.projectName">{{ invite.orgName }} · </template>As {{ invite.role.toLowerCase() }} · Expires {{ formatDate(invite.expiresAt) }}
               </p>
             </div>
             <Button
@@ -111,14 +111,14 @@ onMounted(load)
           v-if="!issued.length"
           :icon="Send"
           title="You haven't invited anyone"
-          text="Managers invite curators from a project's Invitations tab."
+          text="Curators are invited from a project's Invitations tab; managers and members from an organisation's Members tab."
         />
         <ul v-else class="panel divide-y overflow-hidden">
           <li v-for="invite in issued" :key="invite.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-bold text-foreground">{{ invite.email }}</p>
               <p class="mt-0.5 text-xs text-muted-foreground">
-                {{ invite.projectName }} · {{ invite.orgName }} · Expires {{ formatDate(invite.expiresAt) }}
+                <template v-if="invite.projectName">{{ invite.projectName }} · </template>{{ invite.orgName }} · As {{ invite.role.toLowerCase() }} · Expires {{ formatDate(invite.expiresAt) }}
               </p>
             </div>
             <StatusBadge :status="invite.status" />

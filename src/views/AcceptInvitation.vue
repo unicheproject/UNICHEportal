@@ -90,17 +90,26 @@ async function accept() {
         <CircleCheck class="h-6 w-6" />
       </span>
       <div>
-        <h1 class="text-[28px] font-bold leading-tight tracking-[-0.01em]">You've joined {{ accepted.projectName }}</h1>
+        <h1 class="text-[28px] font-bold leading-tight tracking-[-0.01em]">
+          You've joined {{ accepted.projectName ?? accepted.orgName ?? invite?.orgName }}
+        </h1>
         <p class="mt-2 text-sm text-body">
-          You are now a {{ accepted.role.toLowerCase() }} on this project. It's listed on your dashboard from now on.
+          <template v-if="accepted.projectId">
+            You are now a {{ accepted.role.toLowerCase() }} on this project. It's listed on your dashboard from now on.
+          </template>
+          <template v-else>You are now a {{ accepted.role.toLowerCase() }} of this organisation.</template>
         </p>
       </div>
       <div class="flex flex-col gap-2 sm:flex-row">
         <RouterLink
+          v-if="accepted.projectId"
           :to="`/orgs/${accepted.orgId}/projects/${accepted.projectId}`"
           :class="buttonVariants({ variant: 'primary' })"
         >
           Open project
+        </RouterLink>
+        <RouterLink v-else :to="`/orgs/${accepted.orgId}`" :class="buttonVariants({ variant: 'primary' })">
+          Open organisation
         </RouterLink>
         <RouterLink to="/" :class="buttonVariants({ variant: 'ghost' })">Go to dashboard</RouterLink>
       </div>
@@ -126,11 +135,11 @@ async function accept() {
     <div v-else-if="invite" class="space-y-6">
       <div>
         <p class="text-sm text-muted-foreground">You're invited to join</p>
-        <h1 class="mt-1 text-[28px] font-bold leading-tight tracking-[-0.01em]">{{ invite.projectName }}</h1>
+        <h1 class="mt-1 text-[28px] font-bold leading-tight tracking-[-0.01em]">{{ invite.projectName ?? invite.orgName }}</h1>
       </div>
 
       <dl class="panel divide-y text-sm">
-        <div class="flex justify-between gap-4 px-5 py-3">
+        <div v-if="invite.projectName" class="flex justify-between gap-4 px-5 py-3">
           <dt class="text-muted-foreground">Organisation</dt>
           <dd class="text-right font-semibold text-foreground">{{ invite.orgName }}</dd>
         </div>
@@ -145,7 +154,7 @@ async function accept() {
       </dl>
 
       <Alert v-if="invite.status === 'ACCEPTED'" variant="info" title="Already accepted">
-        This invitation has been used. The project is on your dashboard if it was accepted with your account.
+        This invitation has been used. It is on your dashboard if it was accepted with your account.
       </Alert>
       <Alert v-else-if="invite.status === 'EXPIRED'" variant="warning" title="This invitation has expired">
         Ask the person who invited you to send a new one.

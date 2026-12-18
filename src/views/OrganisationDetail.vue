@@ -5,9 +5,13 @@ import { useAuthzStore } from '@/stores/authz'
 import {
   getOrganisation,
   listProjects,
-  listOrgManagers,
   assignOrgManager,
-  removeOrgManager,
+  listOrgMembers,
+  changeOrgMemberRole,
+  removeOrgMember,
+  issueOrganisationInvitation,
+  listOrganisationInvitations,
+  revokeInvitation,
   updateOrganisation,
   deleteOrganisation,
   uploadOrganisationImage,
@@ -19,14 +23,17 @@ import {
   isUnavailable,
   type OrganisationDto,
   type ProjectDto,
-  type OrgManagerDto,
+  type OrgMemberDto,
+  type OrgRole,
+  type InvitationSummaryDto,
+  type IssuedInvitationDto,
 } from '@/api/catalogue'
-import { FolderOpen, Plus, UserPlus, Users } from 'lucide-vue-next'
+import { Check, Copy, FolderOpen, Mail, Plus, Send, UserPlus, Users } from 'lucide-vue-next'
 import { Alert } from '@/components/ui/alert'
-import { StatusBadge } from '@/components/ui/badge'
+import { Badge, StatusBadge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field } from '@/components/ui/field'
+import { Field, NativeSelect } from '@/components/ui/field'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { EmptyState, PageHeader, Skeleton } from '@/components/ui/page'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -37,6 +44,7 @@ import { useCreateQuery } from '@/lib/useCreateQuery'
 import { useAuthedImage } from '@/lib/useAuthedImage'
 import { isEmail } from '@/lib/email'
 import { monogram } from '@/lib/tools'
+import { formatDate } from '@/lib/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,15 +57,39 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 
-// Managers of this org (or admins) administer managers + the image. Deleting an org is admin-only.
-const canManage = computed(() => authzStore.can('create', { orgId }))
+// What the viewer may do here. The Catalogue sends `permissions` with the organisation; `can()` is
+// the fallback for an older Catalogue. A UI hint only — the Catalogue enforces every action.
+//   manageMembers  managers and admins: people, invitations, image, settings tab
+//   createProject  managers, members and admins
+// Renaming and deleting the organisation stay platform-admin-only (isAdmin).
+const canManage = computed(
+  () => org.value?.permissions?.manageMembers ?? authzStore.can('manageMembers', { orgId }),
+)
+const canCreate = computed(
+  () => org.value?.permissions?.createProject ?? authzStore.can('createProject', { orgId }),
+)
 const isAdmin = computed(() => !!authzStore.context?.platformAdmin)
 
 // Editing the name is admin-only (same authority as creating an organisation); slug is immutable.
 const editName = ref('')
 const savingDetails = ref(false)
 
-const managers = ref<OrgManagerDto[]>([])
+// People (managers/admins only). The member directory is NOT shown to members: whether they may
+// see it is an open product decision, so it stays manager-only for now.
+const members = ref<OrgMemberDto[]>([])
+const managerCount = computed(() => members.value.filter((m) => m.role === 'MANAGER').length)
+const orgInvitations = ref<InvitationSummaryDto[]>([])
+
+// Two ways to appoint: an email invitation the recipient accepts, or direct appointment of a user
+// who already has an account. The Catalogue checks both.
+const inviteEmail = ref('')
+const inviteRole = ref<OrgRole>('MEMBER')
+const inviting = ref(false)
+const inviteError = ref<string | null>(null)
+// Links created on this page visit: the Catalogue stores only a hash, so each is shown once.
+const issued = ref<IssuedInvitationDto[]>([])
+const copiedId = ref<string | null>(null)
+
 const managerEmail = ref('')
 const assigning = ref(false)
 const managerError = ref<string | null>(null)
@@ -82,11 +114,12 @@ const confirm = ref<{
   run: () => Promise<void>
 } | null>(null)
 const confirmBusy = ref(false)
-// The open tab lives in the URL (?tab=managers) so links, reloads and the post-create hand-off land
-// on the right one.
-const TABS = ['projects', 'managers', 'settings'] as const
+// The open tab lives in the URL (?tab=members) so links, reloads and the post-create hand-off land
+// on the right one. The former "managers" tab is now part of "members"; old links still land there.
+const TABS = ['projects', 'members', 'settings'] as const
+const requestedTab = route.query.tab === 'managers' ? 'members' : (route.query.tab as string)
 const tab = ref<string>(
-  TABS.includes(route.query.tab as (typeof TABS)[number]) ? (route.query.tab as string) : 'projects',
+  TABS.includes(requestedTab as (typeof TABS)[number]) ? requestedTab : 'projects',
 )
 watch(tab, (value) => {
   router.replace({ query: { ...route.query, tab: value === 'projects' ? undefined : value, created: undefined } })
@@ -97,9 +130,11 @@ const unavailable = ref(false)
 const creating = useCreateQuery()
 const confirmError = ref<string | null>(null)
 
-async function loadManagers() {
+async function loadPeople() {
   if (!canManage.value) return
-  managers.value = await listOrgManagers(orgId)
+  const [m, i] = await Promise.all([listOrgMembers(orgId), listOrganisationInvitations(orgId)])
+  members.value = m
+  orgInvitations.value = i
 }
 
 async function loadDeletedProjects() {
@@ -116,7 +151,7 @@ async function load() {
     org.value = o
     editName.value = o.name
     projects.value = p
-    await Promise.all([loadManagers(), loadDeletedProjects()])
+    await Promise.all([loadPeople(), loadDeletedProjects()])
   } catch (e) {
     error.value = describeError(e)
     unavailable.value = isUnavailable(e)
@@ -135,7 +170,7 @@ async function assignManager() {
   try {
     await assignOrgManager(orgId, managerEmail.value.trim())
     managerEmail.value = ''
-    await loadManagers()
+    await loadPeople()
   } catch (e) {
     managerError.value = describeError(e)
   } finally {
@@ -156,14 +191,85 @@ async function saveDetails() {
   }
 }
 
-function askRemoveManager(m: OrgManagerDto) {
+async function inviteToOrganisation() {
+  if (!isEmail(inviteEmail.value)) {
+    inviteError.value = 'Enter a full email address, like name@museum.org.'
+    return
+  }
+  inviting.value = true
+  inviteError.value = null
+  try {
+    issued.value = [await issueOrganisationInvitation(orgId, inviteEmail.value.trim(), inviteRole.value), ...issued.value]
+    inviteEmail.value = ''
+    await loadPeople()
+  } catch (e) {
+    inviteError.value = describeError(e)
+  } finally {
+    inviting.value = false
+  }
+}
+
+function acceptLink(inv: IssuedInvitationDto): string {
+  return `${window.location.origin}/invitations/accept?token=${inv.token}`
+}
+
+async function copyLink(inv: IssuedInvitationDto) {
+  try {
+    await navigator.clipboard.writeText(acceptLink(inv))
+    copiedId.value = inv.id
+  } catch {
+    copiedId.value = null
+  }
+}
+
+function personName(m: OrgMemberDto) {
+  return m.displayName ?? m.email ?? m.userId
+}
+
+function roleName(role: string) {
+  return role === 'MANAGER' ? 'Manager' : role === 'MEMBER' ? 'Member' : role.charAt(0) + role.slice(1).toLowerCase()
+}
+
+/** The last manager can be neither removed nor demoted (the Catalogue refuses it too). */
+function isLastManager(m: OrgMemberDto) {
+  return m.role === 'MANAGER' && managerCount.value <= 1
+}
+
+function askRemoveMember(m: OrgMemberDto) {
   confirm.value = {
-    title: 'Remove this manager?',
-    description: `${m.displayName ?? m.email ?? m.userId} will no longer manage this organisation.`,
+    title: `Remove this ${m.role === 'MANAGER' ? 'manager' : 'member'}?`,
+    description: `${personName(m)} will leave this organisation. Projects they created stay, but they lose access to them unless they curate them.`,
     confirmLabel: 'Remove',
     run: async () => {
-      await removeOrgManager(orgId, m.userId)
-      await loadManagers()
+      await removeOrgMember(orgId, m.userId)
+      await loadPeople()
+    },
+  }
+}
+
+function askChangeRole(m: OrgMemberDto) {
+  const promote = m.role === 'MEMBER'
+  confirm.value = {
+    title: promote ? 'Make this person a manager?' : 'Make this person a member?',
+    description: promote
+      ? `${personName(m)} will manage this organisation and all of its projects.`
+      : `${personName(m)} will keep only the projects they created or curate.`,
+    confirmLabel: promote ? 'Make manager' : 'Make member',
+    run: async () => {
+      await changeOrgMemberRole(orgId, m.userId, promote ? 'MANAGER' : 'MEMBER')
+      await loadPeople()
+    },
+  }
+}
+
+function askRevoke(inv: InvitationSummaryDto) {
+  confirm.value = {
+    title: 'Cancel this invitation?',
+    description: `The link sent to ${inv.email} will stop working.`,
+    confirmLabel: 'Cancel invitation',
+    run: async () => {
+      await revokeInvitation(inv.id)
+      await loadPeople()
     },
   }
 }
@@ -293,7 +399,7 @@ onMounted(load)
           </span>
         </template>
         <template #actions>
-          <Button v-if="canManage && tab === 'projects'" variant="primary" @click="creating = true">
+          <Button v-if="canCreate && tab === 'projects'" variant="primary" @click="creating = true">
             <Plus aria-hidden="true" /> New project
           </Button>
         </template>
@@ -304,7 +410,7 @@ onMounted(load)
       <Tabs v-model="tab" class="space-y-6">
         <TabsList v-if="canManage">
           <TabsTrigger value="projects">Projects</TabsTrigger>
-          <TabsTrigger value="managers">Managers</TabsTrigger>
+          <TabsTrigger value="members">Members</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
 
@@ -317,7 +423,7 @@ onMounted(load)
             :icon="FolderOpen"
             title="No projects in this organisation yet"
             :text="
-              canManage
+              canCreate
                 ? 'A project is a visitor experience built with one authoring tool. Create one, then invite curators to it.'
                 : 'Projects will appear here once a manager creates them.'
             "
@@ -340,19 +446,74 @@ onMounted(load)
           </section>
         </TabsContent>
 
-        <!-- Organisation managers (managers of this org, and admins, only). -->
-        <TabsContent v-if="canManage" value="managers" class="space-y-6">
+        <!-- People: managers and members (managers of this org, and admins, only). -->
+        <TabsContent v-if="canManage" value="members" class="space-y-6">
           <Alert v-if="justCreated" variant="success" title="Organisation created">
-            Now add the person who will manage it. Managers create projects and invite curators.
+            Now add the person who will manage it. Managers create projects, invite members and curators.
           </Alert>
 
+          <!-- 1. Email invitation: the recipient must accept it. -->
+          <form class="panel space-y-3 p-5" novalidate @submit.prevent="inviteToOrganisation">
+            <h2 class="section-title">Invite someone</h2>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-2">
+              <Field
+                id="org-invite-email"
+                label="Email address"
+                hint="They join once they accept. Members create projects and work on the ones they created; managers run the whole organisation."
+                :error="inviteError"
+                class="flex-1"
+                v-slot="{ describedBy, invalid }"
+              >
+                <Input
+                  id="org-invite-email"
+                  v-model="inviteEmail"
+                  type="email"
+                  autocomplete="email"
+                  placeholder="person@museum.org"
+                  :aria-describedby="describedBy"
+                  :aria-invalid="invalid"
+                />
+              </Field>
+              <Field id="org-invite-role" label="Role" class="sm:w-40">
+                <NativeSelect id="org-invite-role" v-model="inviteRole">
+                  <option value="MEMBER">Member</option>
+                  <option value="MANAGER">Manager</option>
+                </NativeSelect>
+              </Field>
+              <!-- Offset by the label row so the button lines up with the inputs on wide screens. -->
+              <Button type="submit" :disabled="inviting" class="sm:mt-[30px]">
+                <Send aria-hidden="true" />
+                {{ inviting ? 'Creating…' : 'Create invitation' }}
+              </Button>
+            </div>
+
+            <!-- No email is sent yet, so surface the link for the manager to deliver manually. -->
+            <Alert v-if="issued.length" variant="success" :title="issued.length === 1 ? 'Invitation created' : `${issued.length} invitations created`" class="mt-2">
+              <p>
+                Email delivery isn't set up yet: copy each link now and send it yourself. For security,
+                a link can't be shown again after you leave this page.
+              </p>
+              <ul class="mt-3 space-y-2">
+                <li v-for="inv in issued" :key="inv.id" class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <span class="min-w-0 text-xs font-semibold text-foreground sm:w-48 sm:shrink-0 sm:truncate">{{ inv.email }} · {{ roleName(inv.role) }}</span>
+                  <code class="min-w-0 flex-1 truncate bg-background px-3 py-2 text-xs text-foreground ring-1 ring-inset ring-black/10">{{ acceptLink(inv) }}</code>
+                  <Button size="sm" variant="outline" type="button" @click="copyLink(inv)">
+                    <component :is="copiedId === inv.id ? Check : Copy" aria-hidden="true" />
+                    {{ copiedId === inv.id ? 'Copied' : 'Copy link' }}
+                  </Button>
+                </li>
+              </ul>
+            </Alert>
+          </form>
+
+          <!-- 2. Direct appointment of an existing account as manager. -->
           <form class="panel space-y-3 p-5" novalidate @submit.prevent="assignManager">
-            <h2 class="section-title">Add a manager</h2>
+            <h2 class="section-title">Make someone a manager now</h2>
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-2">
               <Field
                 id="manager-email"
                 label="Email address"
-                hint="The person must have signed in to UNICHE at least once, so their account exists."
+                hint="No invitation: the person must have signed in to UNICHE at least once, so their account exists. A member is promoted."
                 :error="managerError"
                 class="flex-1"
                 v-slot="{ describedBy, invalid }"
@@ -367,7 +528,6 @@ onMounted(load)
                   :aria-invalid="invalid"
                 />
               </Field>
-              <!-- Offset by the label row so the button lines up with the input on wide screens. -->
               <Button type="submit" :disabled="assigning" class="sm:mt-[30px]">
                 <UserPlus aria-hidden="true" />
                 {{ assigning ? 'Adding…' : 'Add manager' }}
@@ -375,37 +535,71 @@ onMounted(load)
             </div>
           </form>
 
-          <section aria-labelledby="managers-title" class="space-y-3">
-            <h2 id="managers-title" class="section-title">Current managers</h2>
+          <section aria-labelledby="members-title" class="space-y-3">
+            <h2 id="members-title" class="section-title">People in this organisation</h2>
             <EmptyState
-              v-if="!managers.length"
+              v-if="!members.length"
               :icon="Users"
-              title="No manager yet"
+              title="No one yet"
               text="Add the person who will run this organisation. Until then only platform admins can manage it."
             />
             <ul v-else class="panel divide-y overflow-hidden">
-              <li v-for="m in managers" :key="m.userId" class="flex items-center gap-4 px-4 py-3.5 sm:px-5">
+              <li v-for="m in members" :key="m.userId" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-white" aria-hidden="true">
-                  {{ monogram(m.displayName ?? m.email ?? '?') }}
+                  {{ monogram(personName(m) === m.userId ? '?' : personName(m)) }}
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-bold text-foreground">{{ m.displayName ?? m.email ?? m.userId }}</p>
+                  <p class="truncate text-sm font-bold text-foreground">{{ personName(m) }}</p>
                   <p v-if="m.email" class="truncate text-xs text-muted-foreground">{{ m.email }}</p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  :disabled="managers.length === 1"
-                  :aria-describedby="managers.length === 1 ? 'last-manager-hint' : undefined"
-                  @click="askRemoveManager(m)"
-                >
-                  Remove
-                </Button>
+                <Badge :variant="m.role === 'MANAGER' ? 'purple' : 'neutral'">{{ roleName(m.role) }}</Badge>
+                <div class="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    :disabled="isLastManager(m)"
+                    :aria-describedby="isLastManager(m) ? 'last-manager-hint' : undefined"
+                    @click="askChangeRole(m)"
+                  >
+                    {{ m.role === 'MEMBER' ? 'Make manager' : 'Make member' }}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    :disabled="isLastManager(m)"
+                    :aria-describedby="isLastManager(m) ? 'last-manager-hint' : undefined"
+                    @click="askRemoveMember(m)"
+                  >
+                    Remove
+                  </Button>
+                </div>
               </li>
             </ul>
-            <p v-if="managers.length === 1" id="last-manager-hint" class="text-xs text-muted-foreground">
-              An organisation needs at least one manager. Add another manager before removing this one.
+            <p v-if="managerCount === 1" id="last-manager-hint" class="text-xs text-muted-foreground">
+              An organisation needs at least one manager. Add another manager before removing or demoting this one.
             </p>
+          </section>
+
+          <section aria-labelledby="org-invitations-title" class="space-y-3">
+            <h2 id="org-invitations-title" class="section-title">Invitations to this organisation</h2>
+            <EmptyState
+              v-if="!orgInvitations.length"
+              :icon="Mail"
+              title="No invitations yet"
+              text="Invite managers and members by email above. Curators are invited from a project's Invitations tab."
+            />
+            <ul v-else class="panel divide-y overflow-hidden">
+              <li v-for="inv in orgInvitations" :key="inv.id" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 sm:px-5">
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-bold text-foreground">{{ inv.email }}</p>
+                  <p class="text-xs text-muted-foreground">
+                    {{ roleName(inv.role) }} · Sent {{ formatDate(inv.createdAt) }} · Expires {{ formatDate(inv.expiresAt) }}
+                  </p>
+                </div>
+                <StatusBadge :status="inv.status" />
+                <Button v-if="inv.status === 'PENDING'" variant="ghost" size="sm" @click="askRevoke(inv)">Cancel</Button>
+              </li>
+            </ul>
           </section>
         </TabsContent>
 
@@ -466,7 +660,7 @@ onMounted(load)
       </Tabs>
     </template>
 
-    <CreateProjectDialog v-if="canManage" v-model:open="creating" :org-id="orgId" :org-name="org?.name" />
+    <CreateProjectDialog v-if="canCreate" v-model:open="creating" :org-id="orgId" :org-name="org?.name" />
 
     <ConfirmDialog
       :open="!!confirm"

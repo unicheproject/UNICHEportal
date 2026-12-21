@@ -41,6 +41,8 @@ test('permission matrix (MA / ME / CU)', async ({ browser }) => {
   let orgId = ''
   const pMa = { id: '', name: `MA project ${run}` } // created by the manager
   const pMe = { id: '', name: `ME project ${run}` } // created by the member; the curator joins it
+  let otherOrgId = '' // a second organisation, for the curator's cross-organisation view (row 14)
+  const pOther = { id: '', name: `Other org project ${run}` }
   const cleanup: string[] = []
 
   // ---------------------------------------------------------------- helpers (Portal UI)
@@ -245,9 +247,39 @@ test('permission matrix (MA / ME / CU)', async ({ browser }) => {
       soft((await member.catalogue('GET', `/projects/${pMa.id}`)).status).toBe(404)
     })
 
-    await test.step('row 14 — CU can view the project they curate, in an organisation they do not belong to (Portal UI)', async () => {
-      await curator.portal('/', (p) => p.getByRole('heading', { name: 'Your projects' }))
-      await soft(curator.page.getByRole('link', { name: pMe.name }), 'curator dashboard lists the project (also fails if the curator still has a membership in a deleted project: the dashboard then shows "Your projects could not be loaded")').toBeVisible()
+    await test.step('row 14 — CU can view the projects they curate, in organisations they do not belong to (Portal UI)', async () => {
+      // A second, test-owned organisation with a project the same curator is invited to.
+      const otherOrg = await admin.catalogue('POST', '/organisations', { name: `E2E Other ${run}`, slug: `e2e-other-${run}` })
+      expect(otherOrg.status).toBe(201)
+      otherOrgId = otherOrg.json.id
+      const created = await admin.catalogue('POST', `/organisations/${otherOrgId}/projects`, { name: pOther.name, slug: `other-${run}`, toolSlug: env.E2E_TOOL_SLUG })
+      expect(created.status).toBe(201)
+      pOther.id = created.json.id
+      cleanup.push(pOther.id)
+      const invitation = await admin.catalogue('POST', `/projects/${pOther.id}/invitations`, { email: env.E2E_CURATOR_USER })
+      expect(invitation.status).toBe(201)
+      await acceptThroughUi(curator, invitation.json.token)
+      const auth = (await curator.catalogue('GET', '/me/authorization')).json
+      const orgRoles = [...auth.managedOrganisations, ...auth.memberOrganisations]
+      soft(orgRoles, 'curator has no role in the first organisation').not.toContain(orgId)
+      soft(orgRoles, 'curator has no role in the second organisation').not.toContain(otherOrgId)
+
+      // Both curated projects, from two organisations, are on the Dashboard.
+      const yourProjects = (p: Page) => p.getByRole('heading', { name: 'Your projects' })
+      await curator.portal('/', yourProjects)
+      await soft(curator.page.getByRole('link', { name: pMe.name }), 'dashboard lists the project of the first organisation').toBeVisible()
+      await soft(curator.page.getByRole('link', { name: pOther.name }), 'dashboard lists the project of the second organisation').toBeVisible()
+      await soft(curator.page.getByText('Your projects could not be loaded'), 'no error state').toHaveCount(0)
+
+      // One of them is soft-deleted; after a reload it disappears and the other still opens from the list.
+      soft((await admin.catalogue('DELETE', `/projects/${pOther.id}`)).status, 'admin soft-deletes the second project').toBe(204)
+      await curator.reloadPortal(yourProjects)
+      await soft(curator.page.getByRole('link', { name: pMe.name }), 'remaining project still listed after the delete').toBeVisible()
+      await soft(curator.page.getByRole('link', { name: pOther.name }), 'deleted project no longer listed').toHaveCount(0)
+      await soft(curator.page.getByText('Your projects could not be loaded'), 'no error state after the delete').toHaveCount(0)
+      await curator.page.getByRole('link', { name: pMe.name }).click()
+      await soft(curator.page.getByRole('heading', { name: pMe.name, level: 1 }), 'remaining project opens from the list').toBeVisible()
+
       await projectPage(curator, pMe)
       await soft(curator.page.getByRole('heading', { name: pMe.name, level: 1 })).toBeVisible()
       await projectPage(curator, pMa)
@@ -353,7 +385,9 @@ test('permission matrix (MA / ME / CU)', async ({ browser }) => {
     await test.step('cleanup: everything left unpublished; test data soft-deleted', async () => {
       if (process.env.E2E_KEEP_DATA === '1' || !orgId) return
       for (const id of cleanup) await admin.catalogue('DELETE', `/projects/${id}`).catch(() => undefined)
-      await admin.catalogue('DELETE', `/organisations/${orgId}`).catch(() => undefined)
+      for (const id of [orgId, otherOrgId].filter(Boolean)) {
+        await admin.catalogue('DELETE', `/organisations/${id}`).catch(() => undefined)
+      }
     })
     for (const s of [admin, manager, member, curator]) await s.close()
   }

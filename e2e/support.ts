@@ -118,6 +118,17 @@ export class Session {
     await expect(ready(this.page)).toBeVisible({ timeout: 60_000 })
   }
 
+  /** Reload the current Portal page in the browser (a fresh SPA start), signing in again if asked. */
+  async reloadPortal(ready: (page: Page) => Locator): Promise<void> {
+    await this.show()
+    await this.page.reload()
+    const dashboard = this.page.getByRole('link', { name: 'Dashboard' })
+    const form = this.page.locator('#kc-form-login')
+    await expect(dashboard.or(form)).toBeVisible({ timeout: 60_000 })
+    if (await form.isVisible()) await this.fillLogin()
+    await expect(ready(this.page)).toBeVisible({ timeout: 60_000 })
+  }
+
   /** Call the Catalogue as this person; on 401 refresh the token through the Portal once. */
   async catalogue(method: string, path: string, body?: unknown) {
     const url = this.env.E2E_CATALOGUE_URL + '/api/v1' + path

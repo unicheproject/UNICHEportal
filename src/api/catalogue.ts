@@ -413,6 +413,11 @@ export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : 'Unexpected error'
 }
 
+/** Whether the Catalogue answered "not found" (404), and nothing else. */
+export function isNotFound(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 404
+}
+
 /**
  * Whether the Catalogue answered "not found" (404) or "not allowed" (403). Both mean the same
  * thing to a user following a link: this item isn't available to them.

@@ -11,6 +11,7 @@ import {
   describeError,
   getOrganisation,
   getProject,
+  isNotFound,
   listOrganisations,
   listProjects,
   type InvitationSummaryDto,
@@ -115,12 +116,21 @@ async function load() {
         if (role) byId.set(project.id, { project, role })
       }
     }
+    // A project that answers 404 (e.g. deleted since the authorization context was built) is
+    // skipped so the others still render; any other failure still shows the error state.
     const memberProjects = await Promise.all(
       ctx.projectMemberships
         .filter((m) => !byId.has(m.projectId))
-        .map(async (m) => ({ project: await getProject(m.projectId), role: m.role })),
+        .map(async (m): Promise<ProjectEntry | null> => {
+          try {
+            return { project: await getProject(m.projectId), role: m.role }
+          } catch (e) {
+            if (isNotFound(e)) return null
+            throw e
+          }
+        }),
     )
-    for (const entry of memberProjects) byId.set(entry.project.id, entry)
+    for (const entry of memberProjects) if (entry) byId.set(entry.project.id, entry)
 
     // Name every org a listed project belongs to, including orgs the user only has projects in.
     const known = new Set(orgList.map((o) => o.id))

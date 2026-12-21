@@ -11,7 +11,9 @@
     "build": "vue-tsc --noEmit -p tsconfig.json && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "test:e2e:headed": "E2E_HEADED=1 playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
     "axios": "1.7.9",
@@ -26,6 +28,7 @@
     "vue-router": "4.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.49.1",
     "@types/node": "22.10.5",
     "@vitejs/plugin-vue": "5.2.1",
     "@vue/test-utils": "2.4.6",

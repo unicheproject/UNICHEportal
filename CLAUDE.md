@@ -61,6 +61,7 @@ npm run dev        # Vite dev server, HMR, on FRONTEND_PORT from .env (strictPor
 npm run build      # vue-tsc type-check (--noEmit) then vite build
 npm run test       # Vitest: can() rule + cache TTL/ETag
 npm run test:watch
+npm run test:e2e   # Playwright roles e2e against a LOCAL stack; see e2e/README.md (needs .env.e2e.local)
 ```
 Local dev URL: **http://uniche-portal.localhost:&lt;FRONTEND_PORT&gt;** (use the `*.localhost` host, not
 bare `localhost`, so issuer + CORS origins match). Never hard-code a port in code: the dev port is

@@ -1,0 +1,51 @@
+# UNICHE Platform Portal — production stack, deployed by .github/workflows/ci-cd.yml.
+#
+# The workflow uploads this file to the VM and deploy/deploy.sh starts it with the image built
+# in CI (APP_IMAGE, pinned by digest). Every other value comes from the `.env` on the VM.
+#
+# Same project and service name as docker-compose.yml, so this stack takes over the container
+# of a VM that was first deployed with `docker compose up --build`.
+name: uniche-portal
+
+services:
+  portal-web:
+    image: ${APP_IMAGE:?APP_IMAGE must be an immutable GHCR image reference}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    environment:
+      # Written to /config.js when the container starts and read by the BROWSER.
+      # IDP_URL must equal the issuer the Catalogue validates (issuer-consistency rule).
+      IDP_URL: ${IDP_URL:?IDP_URL must be set in .env}
+      REALM: ${REALM:-uniche}
+      CLIENT_ID: ${CLIENT_ID:-portal-web}
+      AUDIENCE: ${AUDIENCE:-uniche-platform}
+      CATALOGUE_URL: ${CATALOGUE_URL:?CATALOGUE_URL must be set in .env}
+      # Authoring-tool web addresses (see .env.example). Empty = no "Open <tool>" button.
+      TOOL_URL_IGUIDE: ${TOOL_URL_IGUIDE:-}
+      TOOL_URL_MUSEOTEKBOX: ${TOOL_URL_MUSEOTEKBOX:-}
+      TOOL_URL_STORYMAKER: ${TOOL_URL_STORYMAKER:-}
+      TOOL_URL_PLACEMAKER: ${TOOL_URL_PLACEMAKER:-}
+      TOOL_URL_XR360_COMPOSER: ${TOOL_URL_XR360_COMPOSER:-}
+      TOOL_URL_COSPACE: ${TOOL_URL_COSPACE:-}
+      TOOL_URL_PROTOTYPER: ${TOOL_URL_PROTOTYPER:-}
+      TOOL_URL_MEDIA_EDITOR: ${TOOL_URL_MEDIA_EDITOR:-}
+    ports:
+      # Loopback unless .env says otherwise: the host's nginx is the only intended client.
+      - "${PORTAL_PORT:-127.0.0.1:8082}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks: [uniche]
+
+networks:
+  uniche:
+    external: true

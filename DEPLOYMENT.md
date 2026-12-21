@@ -110,3 +110,30 @@ your authorization context proves the whole chain lines up: login → token with
 - **Tokens rejected (401) right after login** → `IDP_URL` here and `IDP_ISSUER_URI` on the Catalogue
   don't resolve to the same issuer string (issuer-consistency rule).
 - Tokens are held in memory only (never localStorage); there are no secrets in this image.
+
+---
+
+## Continuous deployment (GitHub Actions)
+
+`.github/workflows/ci-cd.yml` builds the image on every pull request, and on every push to `main`
+also publishes it to GHCR and deploys it to the VM. It runs no tests.
+
+The `production` environment of the repository needs four **secrets** (not variables):
+`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_PRIVATE_KEY` and `DEPLOY_SSH_HOST_KEY` (one
+`known_hosts` line, from `ssh-keyscan <host>`). The deploy user must be in the `docker` group and
+own `/home/localadmin/UNICHEportal`, the directory the workflow deploys to.
+
+The deploy job uploads `compose.prod.yml` and `deploy/deploy.sh` to that directory and runs the
+script, which pulls the image by digest, starts the stack and waits for the health checks. The
+`.env` there stays as it is and must be `chmod 600`. The image in use is recorded in `.image.env`.
+
+On the VM, use the production file from now on (`docker-compose.yml` would rebuild from the old
+checkout):
+
+```bash
+cd /home/localadmin/UNICHEportal
+docker compose --env-file .env --env-file .image.env -f compose.prod.yml ps
+docker compose --env-file .env --env-file .image.env -f compose.prod.yml logs -f
+```
+
+To roll back, re-run the deploy job of an earlier successful workflow run.
